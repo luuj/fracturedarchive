@@ -100,7 +100,7 @@ public class FinalBossOverlay extends EncounterOverlay
 
 			for (TileObject o : encounter.getDangerObjects())
 			{
-				renderPoly(graphics, footprint(o), danger, dangerFill, config.borderWidth());
+				renderPoly(graphics, footprint(o), danger, dangerFill, (float) config.borderWidth());
 			}
 
 			// Phase 1 center tendrils: marked from when they spawn until they go off (one 4 ticks
@@ -110,7 +110,7 @@ public class FinalBossOverlay extends EncounterOverlay
 				LocalPoint lp = LocalPoint.fromWorld(wv, tile);
 				if (lp != null)
 				{
-					renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), danger, dangerFill, config.borderWidth());
+					renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), danger, dangerFill, (float) config.borderWidth());
 				}
 			}
 			for (java.util.Map.Entry<WorldPoint, Integer> label : encounter.getTendrilLabels().entrySet())
@@ -134,7 +134,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			{
 				if (DANGER_GRAPHICS.contains(g.getId()))
 				{
-					renderPoly(graphics, Perspective.getCanvasTilePoly(client, g.getLocation()), danger, dangerFill, config.borderWidth());
+					renderPoly(graphics, Perspective.getCanvasTilePoly(client, g.getLocation()), danger, dangerFill, (float) config.borderWidth());
 				}
 				if (g.getId() == SpotanimID.VFX_OCELLUS_QUADRANT_BOMB_IDLE_01 && g.getLocation() != null)
 				{
@@ -159,7 +159,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			Color c = FinalBoss.ARTIFACT_COLOR;
 			for (GameObject o : encounter.getArtifacts())
 			{
-				renderPoly(graphics, footprint(o), c, alpha(c, 40), config.borderWidth());
+				renderPoly(graphics, footprint(o), c, alpha(c, 40), (float) config.borderWidth());
 			}
 		}
 
@@ -275,7 +275,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			LocalPoint lp = landing != null ? LocalPoint.fromWorld(client, landing) : p.getTarget();
 			if (lp != null)
 			{
-				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), c, alpha(c, 50), config.borderWidth());
+				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), c, alpha(c, 50), (float) config.borderWidth());
 				renderText(graphics, Perspective.getCanvasTextLocation(client, graphics, lp, ticks, 0), ticks, c);
 			}
 			return;
@@ -319,7 +319,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			if (SOUL_FRAGMENTS.contains(g.getId()) && !g.finished() && g.getLocation() != null)
 			{
 				LocalPoint lp = g.getLocation();
-				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), c, fill, config.borderWidth());
+				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), c, fill, (float) config.borderWidth());
 				String key = "g" + g.getId() + ":" + lp.getX() + "," + lp.getY();
 				seen.add(key);
 				renderFragmentTicks(graphics, key, g.getId(), lp, c);
@@ -335,7 +335,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			{
 				if (SOUL_FRAGMENTS.contains(a.getId()))
 				{
-					renderTile(graphics, npc.getWorldLocation(), c, fill, config.borderWidth());
+					renderTile(graphics, npc.getWorldLocation(), c, fill, (float) config.borderWidth());
 					String key = "n" + a.getId() + ":" + npc.getIndex();
 					seen.add(key);
 					renderFragmentTicks(graphics, key, a.getId(), npc.getLocalLocation(), c);
@@ -404,7 +404,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			{
 				net.runelite.api.NPCComposition comp = npc.getTransformedComposition();
 				int size = comp != null ? Math.max(1, comp.getSize()) : 1;
-				renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, npc.getLocalLocation(), size), c, alpha(c, 50), config.borderWidth());
+				renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, npc.getLocalLocation(), size), c, alpha(c, 50), (float) config.borderWidth());
 			}
 		}
 	}
@@ -424,7 +424,7 @@ public class FinalBossOverlay extends EncounterOverlay
 		net.runelite.api.NPCComposition comp = ocellus != null ? ocellus.getTransformedComposition() : null;
 		int size = comp != null ? Math.max(1, comp.getSize()) : 3;
 		LocalPoint middle = lp.plus((size - 1) * Perspective.LOCAL_TILE_SIZE / 2, (size - 1) * Perspective.LOCAL_TILE_SIZE / 2);
-		renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, size), SPAWN_COLOR, null, config.borderWidth());
+		renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, size), SPAWN_COLOR, null, (float) config.borderWidth());
 		// Size 12, like the other small labels
 		java.awt.Font font = graphics.getFont();
 		graphics.setFont(font.deriveFont(12f));
@@ -447,7 +447,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			}
 			// The middle of the area, which getCanvasTileAreaPoly centres on
 			LocalPoint middle = lp.plus((size - 1) * Perspective.LOCAL_TILE_SIZE / 2, (size - 1) * Perspective.LOCAL_TILE_SIZE / 2);
-			renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, size), SPAWN_COLOR, null, config.borderWidth());
+			renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, size), SPAWN_COLOR, null, (float) config.borderWidth());
 		}
 	}
 
@@ -468,28 +468,6 @@ public class FinalBossOverlay extends EncounterOverlay
 		graphics.setFont(mainFont.deriveFont(12f));
 		int width = graphics.getFontMetrics().stringWidth(text);
 		renderText(graphics, new Point(anchor.getX() + (mainWidth - width) / 2, anchor.getY() + mainHeight + pairHeight), text, color);
-		graphics.setFont(mainFont);
-	}
-
-	/** Like renderStackedText, but two pieces side by side in their own colors. */
-	private void renderStackedPair(Graphics2D graphics, NPC actor, String first, Color firstColor,
-		String second, Color secondColor, float size)
-	{
-		String text = first + second;
-		net.runelite.api.Point anchor = actor.getCanvasTextLocation(graphics, text, config.textZ());
-		if (anchor == null)
-		{
-			return;
-		}
-		java.awt.Font mainFont = graphics.getFont();
-		int mainWidth = graphics.getFontMetrics().stringWidth(text);
-		int mainHeight = graphics.getFontMetrics().getHeight();
-		graphics.setFont(mainFont.deriveFont(size));
-		int smallWidth = graphics.getFontMetrics().stringWidth(text);
-		int x = anchor.getX() + (mainWidth - smallWidth) / 2;
-		int y = anchor.getY() + mainHeight;
-		renderText(graphics, new net.runelite.api.Point(x, y), first, firstColor);
-		renderText(graphics, new net.runelite.api.Point(x + graphics.getFontMetrics().stringWidth(first), y), second, secondColor);
 		graphics.setFont(mainFont);
 	}
 
@@ -528,7 +506,7 @@ public class FinalBossOverlay extends EncounterOverlay
 				continue;
 			}
 			renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), FinalBoss.VOID_CHAIN_COLOR,
-				alpha(FinalBoss.VOID_CHAIN_COLOR, 60), config.borderWidth());
+				alpha(FinalBoss.VOID_CHAIN_COLOR, 60), (float) config.borderWidth());
 			String text = Integer.toString(drop.getValue());
 			java.awt.Font font = graphics.getFont();
 			graphics.setFont(font.deriveFont(20f));
@@ -619,7 +597,7 @@ public class FinalBossOverlay extends EncounterOverlay
 		}
 
 		Color c = FinalBoss.TRAPPED_COLOR;
-		renderTile(graphics, tile, c, alpha(c, 80), config.borderWidth());
+		renderTile(graphics, tile, c, alpha(c, 80), (float) config.borderWidth());
 	}
 
 	private Polygon footprint(TileObject o)
@@ -652,7 +630,7 @@ public class FinalBossOverlay extends EncounterOverlay
 		{
 			Color c = FinalBoss.NEXT_CROSSING_COLOR;
 			LocalPoint middle = nextSw.plus(Perspective.LOCAL_TILE_SIZE / 2, Perspective.LOCAL_TILE_SIZE / 2);
-			renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, 2), alpha(c, 230), alpha(c, 90), config.borderWidth());
+			renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, 2), alpha(c, 230), alpha(c, 90), (float) config.borderWidth());
 		}
 
 		for (WorldPoint crossing : encounter.getOrangeCrossings())
@@ -662,7 +640,7 @@ public class FinalBossOverlay extends EncounterOverlay
 			{
 				Color c = FinalBoss.PORTAL_CROSSING_COLOR;
 				LocalPoint middle = sw.plus(Perspective.LOCAL_TILE_SIZE / 2, Perspective.LOCAL_TILE_SIZE / 2);
-				renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, 2), c, alpha(c, 60), config.borderWidth());
+				renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, middle, 2), c, alpha(c, 60), (float) config.borderWidth());
 			}
 		}
 
@@ -692,7 +670,7 @@ public class FinalBossOverlay extends EncounterOverlay
 		if (best != null)
 		{
 			Color c = FinalBoss.PORTAL_CROSSING_COLOR;
-			renderPoly(graphics, Perspective.getCanvasTilePoly(client, best), c, alpha(c, 60), config.borderWidth());
+			renderPoly(graphics, Perspective.getCanvasTilePoly(client, best), c, alpha(c, 60), (float) config.borderWidth());
 		}
 	}
 

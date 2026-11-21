@@ -234,7 +234,10 @@ public class ArchiveGuardian extends Encounter
 	/** Mushrooms just after the special mean it was the mushroom attack, not the beam. */
 	private void checkMushroomAttack()
 	{
-		if (mushroomAttack || specialStartTick < 0 || ticksRemaining <= 0)
+		// Only his 14753 special can be the mushroom attack: the flame (14754) can start on the tick
+		// the last mushroom attack's mushrooms come up, and is still the flame
+		if (mushroomAttack || specialStartTick < 0 || ticksRemaining <= 0
+			|| counterAnimation != AnimationID.NPC_ARCHIVE_GUARDIAN_SPECIAL_ATTACK01)
 		{
 			return;
 		}

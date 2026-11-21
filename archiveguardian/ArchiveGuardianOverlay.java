@@ -39,7 +39,7 @@ public class ArchiveGuardianOverlay extends EncounterOverlay
 				// The mushroom's footprint plus 1 tile on every side (3x3 for a 1x1 mushroom)
 				int size = Math.max(mushroom.sizeX(), mushroom.sizeY()) + 2 * MUSHROOM_RADIUS;
 				renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, mushroom.getLocalLocation(), size),
-					MUSHROOM_BORDER, MUSHROOM_FILL, config.borderWidth());
+					MUSHROOM_BORDER, MUSHROOM_FILL, (float) config.borderWidth());
 			}
 		}
 

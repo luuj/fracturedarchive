@@ -21,6 +21,8 @@ public class NecromancerOverlay extends EncounterOverlay
 	private static final Color SPOT_COLOR = new Color(200, 200, 200, 160);
 	private static final Color CENTER_BORDER = new Color(0, 255, 0, 150);
 	private static final Color CENTER_FILL = new Color(0, 255, 0, 25);
+	private static final Color NEXT_BORDER = new Color(255, 0, 0, 150);
+	private static final Color NEXT_FILL = new Color(255, 0, 0, 25);
 	private static final Color COUGH_COLOR = Color.YELLOW;
 	private static final Color ENRAGE_COLOR = new Color(255, 115, 0);
 
@@ -43,15 +45,31 @@ public class NecromancerOverlay extends EncounterOverlay
 
 		if (config.moiaBinders())
 		{
-			// Each binder's own tile: white, or green for the one on the centre spot of their grid
-			// (when three are in a row down the middle)
+			// Each binder's own tile: white, green for the one on the centre spot of their grid, and
+			// red for the one on spot 8 (west), which steps onto the centre next
 			net.runelite.api.coords.WorldPoint center = encounter.getBinderGridCenter();
+			net.runelite.api.coords.WorldPoint beforeCenter = encounter.getBinderBeforeCenter();
 			for (NPC binder : encounter.getBinders())
 			{
 				net.runelite.api.coords.WorldPoint wp = binder.getWorldLocation();
 				boolean middle = center != null && center.equals(wp);
-				renderTile(graphics, wp, middle ? CENTER_BORDER : BINDER_BORDER, middle ? CENTER_FILL : BINDER_FILL,
-					config.borderWidth());
+				boolean next = !middle && beforeCenter != null && beforeCenter.equals(wp);
+				renderTile(graphics, wp, middle ? CENTER_BORDER : next ? NEXT_BORDER : BINDER_BORDER,
+					middle ? CENTER_FILL : next ? NEXT_FILL : BINDER_FILL, (float) config.borderWidth());
+			}
+		}
+
+		if (config.moiaBinderAttacks())
+		{
+			// Each binder attacking you: ticks until its next hit (red, melee)
+			for (java.util.Map.Entry<NPC, Integer> e : encounter.getBinderAttackTicks().entrySet())
+			{
+				String text = Integer.toString(e.getValue());
+				Point point = e.getKey().getCanvasTextLocation(graphics, text, config.textZ());
+				if (point != null)
+				{
+					renderText(graphics, point, text, Color.RED);
+				}
 			}
 		}
 
@@ -110,7 +128,7 @@ public class NecromancerOverlay extends EncounterOverlay
 		NPC moia = encounter.getBoss();
 		if (attack > 0 && moia != null)
 		{
-			// In the enrage: ticks until her next attack (green)
+			// Ticks until her next attack (green)
 			String text = Integer.toString(attack);
 			Point point = moia.getCanvasTextLocation(graphics, text, config.textZ());
 			if (point != null)
@@ -144,7 +162,7 @@ public class NecromancerOverlay extends EncounterOverlay
 			for (Actor actor : encounter.getCoughLabels().keySet())
 			{
 				renderTile(graphics, actor.getWorldLocation(), COUGH_COLOR,
-					new Color(COUGH_COLOR.getRed(), COUGH_COLOR.getGreen(), COUGH_COLOR.getBlue(), 50), config.borderWidth());
+					new Color(COUGH_COLOR.getRed(), COUGH_COLOR.getGreen(), COUGH_COLOR.getBlue(), 50), (float) config.borderWidth());
 			}
 		}
 	}

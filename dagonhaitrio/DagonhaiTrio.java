@@ -104,7 +104,234 @@ public class DagonhaiTrio extends Encounter
 		});
 	}
 
+	/**
+	 * The monks' god chants run on a clock from "Ritual time!": the first 26 ticks after it, then
+	 * one every 50 ticks, the monks taking turns (the one who said "Ritual time!" first) and the
+	 * gods going Zamorak, Bandos, Saradomin. Each chant heard puts the clock back in step; one
+	 * that's missed (more than 3 ticks late) is skipped over as if it happened.
+	 */
+	private static final int FIRST_CHANT_TICKS = 26;
+	private static final int CHANT_GAP = 50;
+	private static final int CHANT_LATE = 3;
+	private int chantTick = -1;
+	private God chantGod;
+	private int chantMonkId;
+
+	/** The monk who'll chant next (null if not known), the god, and the ticks until it. */
+	net.runelite.api.NPC getChantMonk()
+	{
+		if (chantTick < 0 || chantTick - client.getTickCount() <= 0)
+		{
+			return null;
+		}
+		net.runelite.api.WorldView wv = client.getTopLevelWorldView();
+		if (wv != null)
+		{
+			for (net.runelite.api.NPC npc : wv.npcs())
+			{
+				// Only while shielded: once the ritual's done (or they're broken) there are no more chants
+				if (npc.getId() == chantMonkId && !npc.isDead())
+				{
+					return npc;
+				}
+			}
+		}
+		return null;
+	}
+
+	God getChantGod()
+	{
+		return chantGod;
+	}
+
+	int getChantTicks()
+	{
+		return chantTick - client.getTickCount();
+	}
+
+	private static God nextGod(God god)
+	{
+		return god == God.ZAMORAK ? God.BANDOS : god == God.BANDOS ? God.SARADOMIN : God.ZAMORAK;
+	}
+
+	private static int otherMonk(int id)
+	{
+		return id == NpcID.TFA_DAGONHAI_MINION_1 ? NpcID.TFA_DAGONHAI_MINION_2 : NpcID.TFA_DAGONHAI_MINION_1;
+	}
+
+	/**
+	 * Element surges ("I'll feed the flames!" etc.) also run on clocks from "Ritual time!":
+	 * - each monk on its own clock, every 100 ticks: the one who didn't say it 35 ticks after it,
+	 *   the other 85 (so between them one every 50);
+	 * - the elder: 10 ticks after it, then every 51.
+	 * When a wizard's shield is broken ("The power of Zamorak protects us!") it's stunned for 5
+	 * ticks, and its surge due in that time waits for it (and its clock stays that much later).
+	 * Each surge heard puts its clock back in step; a missed one is skipped over.
+	 */
+	private static final int FIRST_MONK_SURGE_TICKS = 35;
+	private static final int SECOND_MONK_SURGE_TICKS = 85;
+	private static final int MONK_SURGE_GAP = 100;
+	private static final int FIRST_ELDER_SURGE_TICKS = 10;
+	private static final int ELDER_SURGE_GAP = 51;
+	private static final int STUN_TICKS = 5;
+	/** Each monk's next surge (by NPC id; -1 = not known). */
+	private final java.util.Map<Integer, Integer> monkSurgeTicks = new java.util.HashMap<>();
+	private int elderSurgeTick = -1;
+
+	/** The monk whose surge is next of the two (-1 if not known). */
+	private int nextSurgeMonkId()
+	{
+		int tick = client.getTickCount();
+		int best = -1;
+		for (java.util.Map.Entry<Integer, Integer> e : monkSurgeTicks.entrySet())
+		{
+			if (e.getValue() - tick > 0 && (best < 0 || e.getValue() < monkSurgeTicks.get(best)))
+			{
+				best = e.getKey();
+			}
+		}
+		return best;
+	}
+
+	/** The monk who'll call the next element (null if not known). */
+	net.runelite.api.NPC getSurgeMonk()
+	{
+		int id = nextSurgeMonkId();
+		return id < 0 ? null : findNpc(id);
+	}
+
+	int getMonkSurgeTicks()
+	{
+		int id = nextSurgeMonkId();
+		return id < 0 ? 0 : monkSurgeTicks.get(id) - client.getTickCount();
+	}
+
+	/** The elder, while his next element's coming (null if not known). */
+	net.runelite.api.NPC getSurgeElder()
+	{
+		return elderSurgeTick - client.getTickCount() > 0 ? findNpc(NpcID.TFA_DAGONHAI_LEADER) : null;
+	}
+
+	int getElderSurgeTicks()
+	{
+		return elderSurgeTick - client.getTickCount();
+	}
+
+	/** The (shielded) wizard with this id: none once the ritual's done or they're broken. */
+	private net.runelite.api.NPC findNpc(int id)
+	{
+		net.runelite.api.WorldView wv = client.getTopLevelWorldView();
+		if (wv != null)
+		{
+			for (net.runelite.api.NPC npc : wv.npcs())
+			{
+				if (npc.getId() == id && !npc.isDead())
+				{
+					return npc;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The cauldron walks clockwise from corner to corner of its square, setting off 33 ticks after
+	 * "Ritual time!" and then every 50 (2 ticks before each monk surge). It sometimes moves on early
+	 * when it's filled, but the next set-off stays on the clock.
+	 */
+	private static final int FIRST_CAULDRON_MOVE_TICKS = 33;
+	private static final int CAULDRON_MOVE_GAP = 50;
+	private int ritualTick = -1;
+
+	/** The cauldron (null if not there or the clock isn't known). */
+	net.runelite.api.NPC getCauldron()
+	{
+		return ritualTick >= 0 ? findNpc(NpcID.TFA_DAGONHAI_FOCUS) : null;
+	}
+
+	/** Ticks until the cauldron sets off for its next corner (1 to 50). */
+	int getCauldronTicks()
+	{
+		int sinceFirst = client.getTickCount() - (ritualTick + FIRST_CAULDRON_MOVE_TICKS);
+		if (sinceFirst < 0)
+		{
+			return -sinceFirst;
+		}
+		int left = CAULDRON_MOVE_GAP - sinceFirst % CAULDRON_MOVE_GAP;
+		return left;
+	}
+
 	/** The imp portals in the corners. */
+	/**
+	 * Where the rifts open, by corner, as offsets from where the cauldron spawns (the same in every
+	 * fight). Each shield break opens one corner's rifts, going clockwise from the first (north-east
+	 * or south-east): two rifts the first three times, three the fourth time (the extra one is only
+	 * known for north-east and north-west, the only corners a 4th break has landed on).
+	 */
+	private static final int[][][] RIFT_OFFSETS = {
+		{{4, 10}, {6, 9}},   // NE
+		{{10, -2}, {9, -4}}, // SE
+		{{-4, -6}, {-2, -8}}, // SW
+		{{-9, 3}, {-7, 5}},  // NW
+	};
+	private static final int[][] FOURTH_RIFT_OFFSETS = {{6, 8}, null, null, {-8, 2}};
+	private static final int RIFT_BREAKS = 4;
+	/** Where the cauldron spawned this fight (null = not seen). */
+	private net.runelite.api.coords.WorldPoint cauldronSpawn;
+	/** Corner of the last rifts (0 NE, 1 SE, 2 SW, 3 NW; -1 none yet) and how many times they've opened. */
+	private int riftCorner = -1;
+	private int riftOpenings;
+	private int riftTick = -1;
+
+	/** Where the next rifts will open (empty if not known, still open, or no more to come). */
+	java.util.List<net.runelite.api.coords.WorldPoint> getNextRifts()
+	{
+		java.util.List<net.runelite.api.coords.WorldPoint> next = new java.util.ArrayList<>();
+		if (cauldronSpawn == null || riftCorner < 0 || riftOpenings >= RIFT_BREAKS || !getPortals().isEmpty())
+		{
+			return next;
+		}
+		int corner = (riftCorner + 1) % 4;
+		for (int[] o : RIFT_OFFSETS[corner])
+		{
+			next.add(cauldronSpawn.dx(o[0]).dy(o[1]));
+		}
+		int[] fourth = FOURTH_RIFT_OFFSETS[corner];
+		if (riftOpenings == RIFT_BREAKS - 1 && fourth != null)
+		{
+			next.add(cauldronSpawn.dx(fourth[0]).dy(fourth[1]));
+		}
+		return next;
+	}
+
+	@Override
+	public void onNpcSpawned(net.runelite.api.events.NpcSpawned event)
+	{
+		super.onNpcSpawned(event);
+		net.runelite.api.NPC npc = event.getNpc();
+		if (npc.getId() == NpcID.TFA_DAGONHAI_FOCUS)
+		{
+			// A new attempt: the rifts start over
+			cauldronSpawn = npc.getWorldLocation();
+			riftCorner = -1;
+			riftOpenings = 0;
+			riftTick = -1;
+		}
+		else if (npc.getId() == NpcID.TFA_DAGONHAI_RIFT && cauldronSpawn != null)
+		{
+			int tick = client.getTickCount();
+			if (tick != riftTick)
+			{
+				// The rifts of one break all open on the same tick: which corner from where they are
+				riftTick = tick;
+				riftOpenings++;
+				int dx = npc.getWorldLocation().getX() - cauldronSpawn.getX();
+				int dy = npc.getWorldLocation().getY() - cauldronSpawn.getY();
+				riftCorner = dx > 0 ? (dy > 0 ? 0 : 1) : (dy > 0 ? 3 : 2);
+			}
+		}
+	}
+
 	java.util.List<net.runelite.api.NPC> getPortals()
 	{
 		java.util.List<net.runelite.api.NPC> portals = new java.util.ArrayList<>();
@@ -145,6 +372,19 @@ public class DagonhaiTrio extends Encounter
 		return elderMagic;
 	}
 
+	/** The elder's magic and ranged projectiles. */
+	private static final int ELDER_MAGIC_PROJECTILE = 1459;
+	private static final int ELDER_RANGED_PROJECTILE = 4071;
+
+	/** The elder's projectiles aimed at you, and whether each is his magic one (else ranged). */
+	private final java.util.Map<net.runelite.api.Projectile, Boolean> elderProjectiles = new java.util.WeakHashMap<>();
+
+	java.util.Map<net.runelite.api.Projectile, Boolean> getElderProjectiles()
+	{
+		elderProjectiles.keySet().removeIf(p -> p.getRemainingCycles() <= 0);
+		return elderProjectiles;
+	}
+
 	/** In the fight: the elder's up, or the room's NPCs are still around. */
 	boolean isFightActive()
 	{
@@ -183,6 +423,49 @@ public class DagonhaiTrio extends Encounter
 		else if (t.contains("saradominist zeal"))
 		{
 			god = God.SARADOMIN;
+		}
+
+		int tick = client.getTickCount();
+		if (t.contains("ritual time"))
+		{
+			chantTick = tick + FIRST_CHANT_TICKS;
+			chantGod = God.ZAMORAK;
+			chantMonkId = npc.getId();
+			ritualTick = tick;
+			monkSurgeTicks.clear();
+			monkSurgeTicks.put(otherMonk(npc.getId()), tick + FIRST_MONK_SURGE_TICKS);
+			monkSurgeTicks.put(npc.getId(), tick + SECOND_MONK_SURGE_TICKS);
+			elderSurgeTick = tick + FIRST_ELDER_SURGE_TICKS;
+		}
+		else if (element != null && (npc.getId() == NpcID.TFA_DAGONHAI_MINION_1 || npc.getId() == NpcID.TFA_DAGONHAI_MINION_2))
+		{
+			monkSurgeTicks.put(npc.getId(), tick + MONK_SURGE_GAP);
+		}
+		else if (element != null && npc.getId() == NpcID.TFA_DAGONHAI_LEADER)
+		{
+			elderSurgeTick = tick + ELDER_SURGE_GAP;
+		}
+		else if (t.contains("power of zamorak protects"))
+		{
+			// Shield broken, stunned: a surge due meanwhile waits until it's up again
+			if (npc.getId() == NpcID.TFA_DAGONHAI_LEADER && elderSurgeTick >= 0 && elderSurgeTick < tick + STUN_TICKS)
+			{
+				elderSurgeTick = tick + STUN_TICKS;
+			}
+			Integer due = monkSurgeTicks.get(npc.getId());
+			if (due != null && due < tick + STUN_TICKS)
+			{
+				monkSurgeTicks.put(npc.getId(), tick + STUN_TICKS);
+			}
+		}
+		else if (god != null && (npc.getId() == NpcID.TFA_DAGONHAI_MINION_1 || npc.getId() == NpcID.TFA_DAGONHAI_MINION_2))
+		{
+			// A chant: the next is the other monk's, the next god, 50 ticks on. Counted from when it
+			// was due, not when it came: one held up by a stun (3 ticks late) doesn't move the next
+			int now = client.getTickCount();
+			chantTick = (chantTick >= 0 && Math.abs(now - chantTick) <= CHANT_LATE ? chantTick : now) + CHANT_GAP;
+			chantGod = nextGod(god);
+			chantMonkId = otherMonk(npc.getId());
 		}
 
 		if (element != null)
@@ -238,20 +521,53 @@ public class DagonhaiTrio extends Encounter
 		incantations.clear();
 		startTicks.clear();
 		warnings.clear();
+		elderProjectiles.clear();
+		chantTick = -1;
+		monkSurgeTicks.clear();
+		elderSurgeTick = -1;
+		ritualTick = -1;
+		cauldronSpawn = null;
+		riftCorner = -1;
+		riftOpenings = 0;
+		riftTick = -1;
 	}
 
 	@Override
 	public void onGameTick(GameTick event)
 	{
 		fightPresent = isFightNpcPresent();
+		int tick = client.getTickCount();
+		if (!fightPresent)
+		{
+			chantTick = -1;
+			monkSurgeTicks.clear();
+			elderSurgeTick = -1;
+			ritualTick = -1;
+		}
+		else
+		{
+			// Didn't hear one: carry on as if it happened
+			if (chantTick >= 0 && tick > chantTick + CHANT_LATE)
+			{
+				chantTick += CHANT_GAP;
+				chantGod = nextGod(chantGod);
+				chantMonkId = otherMonk(chantMonkId);
+			}
+			monkSurgeTicks.replaceAll((id, due) -> tick > due + CHANT_LATE ? due + MONK_SURGE_GAP : due);
+			if (elderSurgeTick >= 0 && tick > elderSurgeTick + CHANT_LATE)
+			{
+				elderSurgeTick += ELDER_SURGE_GAP;
+			}
+		}
 	}
 
 	@Override
 	public void onAnimationChanged(AnimationChanged event)
 	{
 		if (event.getActor() instanceof net.runelite.api.NPC
-			&& ((net.runelite.api.NPC) event.getActor()).getId() == NpcID.TFA_DAGONHAI_LEADER)
+			&& BOSS_IDS.contains(((net.runelite.api.NPC) event.getActor()).getId()))
 		{
+			// Shielded or not: he keeps attacking after his shield's down at the end
 			int anim = event.getActor().getAnimation();
 			if (anim == net.runelite.api.gameval.AnimationID.NPC_DAGONHAI_ATTACK_RANGED_01
 				|| anim == net.runelite.api.gameval.AnimationID.NPC_DAGONHAI_ATTACK_MAGIC_01)
@@ -259,6 +575,19 @@ public class DagonhaiTrio extends Encounter
 				elderAttackTick = client.getTickCount();
 				elderMagic = anim == net.runelite.api.gameval.AnimationID.NPC_DAGONHAI_ATTACK_MAGIC_01;
 			}
+		}
+	}
+
+	@Override
+	public void onProjectileMoved(net.runelite.api.events.ProjectileMoved event)
+	{
+		net.runelite.api.Projectile p = event.getProjectile();
+		net.runelite.api.Actor source = p.getSourceActor();
+		if ((p.getId() == ELDER_MAGIC_PROJECTILE || p.getId() == ELDER_RANGED_PROJECTILE)
+			&& !elderProjectiles.containsKey(p) && p.getTargetActor() == client.getLocalPlayer()
+			&& source instanceof net.runelite.api.NPC && BOSS_IDS.contains(((net.runelite.api.NPC) source).getId()))
+		{
+			elderProjectiles.put(p, p.getId() == ELDER_MAGIC_PROJECTILE);
 		}
 	}
 

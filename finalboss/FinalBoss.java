@@ -92,6 +92,8 @@ public class FinalBoss extends Encounter
 	/** Ticks between Insolence's 3 slams, and the tick of its first slam (-1 = none). */
 	private static final int INSOLENCE_SLAM_GAP = 5;
 	private int insolenceSlamTick = -1;
+	/** Ticks from his "Insolence..." line to his first target pick. */
+	private static final int INSOLENCE_FIRST_PICK_TICKS = 2;
 
 	/** Length for attacks that haven't been timed yet. */
 	private static final int DEFAULT_ATTACK_TICKS = 5;
@@ -690,7 +692,6 @@ public class FinalBoss extends Encounter
 	 */
 	static final Color VOID_CHAIN_COLOR = new Color(170, 0, 255);
 	private static final int VOID_CHAIN_TELEGRAPH = net.runelite.api.gameval.SpotanimID.VFX_VOID_CHAIN_PLAYER_TELEGRAPH;
-	private static final int VOID_CHAIN_EXPLOSION = net.runelite.api.gameval.SpotanimID.VFX_VOID_CHAIN_EXPLOSION;
 	private static final int VOID_CHAIN_FIRST_HIT = 3;
 	private static final int VOID_CHAIN_EARLY_WARNING = net.runelite.api.gameval.SpotanimID.VFX_OCELLUS_SOUL_FRAGMENT_PLAYER_IDLE;
 	private static final int VOID_CHAIN_GAP = 2;
@@ -833,7 +834,6 @@ public class FinalBoss extends Encounter
 	 * on you), follows you while you move, and drops on your tile once you stop (graphic 4299 on
 	 * the floor), exploding 2 ticks after it drops.
 	 */
-	private static final int VOID_MARK = 4302;
 	private static final int VOID_DROP = 4299;
 	private static final int VOID_EXPLODE_TICKS = 2;
 	/** From the line: it marks you after 18 ticks, and drops 3 ticks after that at the earliest. */
@@ -988,6 +988,14 @@ public class FinalBoss extends Encounter
 		{
 			insolenceNext = false;
 			prayerNext = true;
+			// His first target pick is always 2 ticks after the line (31 of 31 in the logs): time
+			// the 3 picks from here, so a first animation that arrives a tick off doesn't move them.
+			// (Heard twice, overhead and chat: only the first counts.)
+			int tick = client.getTickCount();
+			if (insolenceSlamTick < 0 || tick - insolenceSlamTick >= INSOLENCE_SLAM_GAP * 3)
+			{
+				insolenceSlamTick = tick + INSOLENCE_FIRST_PICK_TICKS;
+			}
 		}
 		else if (OBLITERATION_PHRASES.matcher(text).find())
 		{
@@ -1295,6 +1303,18 @@ public class FinalBoss extends Encounter
 		{
 			return 0;
 		}
+		if (insolenceSlamTick >= 0)
+		{
+			// Insolence: he picks a target every 5 ticks from his first (3 times). Counted from the
+			// first pick alone, so 5 down to 1 for each, however late the later animations arrive.
+			// Like his other attacks, each count runs from the tick after the pick (the animation
+			// shows at the very end of its tick): 5 on the pick and the tick after, then 4 to 1
+			int since = client.getTickCount() - insolenceSlamTick - 1;
+			if (since >= -1 && since < INSOLENCE_SLAM_GAP * 3)
+			{
+				return since < 0 ? INSOLENCE_SLAM_GAP : INSOLENCE_SLAM_GAP - since % INSOLENCE_SLAM_GAP;
+			}
+		}
 		if (attackStartTick < 0)
 		{
 			return attackLength;
@@ -1485,7 +1505,7 @@ public class FinalBoss extends Encounter
 				attackStartTick = client.getTickCount();
 				attackLength = KNOWN_TICKS.get(INSOLENCE_SLAM);
 			}
-			else if (since > INSOLENCE_SLAM_GAP * 2 + 1)
+			else if (since > INSOLENCE_SLAM_GAP * 3)
 			{
 				insolenceSlamTick = -1;
 			}

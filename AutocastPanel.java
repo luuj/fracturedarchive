@@ -7,6 +7,7 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.ParamID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.ui.overlay.OverlayPanel;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -19,6 +20,9 @@ import net.runelite.client.ui.overlay.components.TitleComponent;
  * Earth Surge for Ocellus. It goes by the autocast last set on your harmonised nightmare staff
  * (remembered while you wield something else), so it shows whatever weapon you're holding. Nothing
  * until the staff has been wielded once since the client started.
+ *
+ * Also in Xarth's room before the fight: on the Arceuus spellbook with a purging staff (carried or
+ * wielded), a reminder to cast Mark of Darkness while it isn't on you.
  */
 @Singleton
 public class AutocastPanel extends OverlayPanel
@@ -31,8 +35,13 @@ public class AutocastPanel extends OverlayPanel
 	private static final int OCELLUS_REGION = 16472;
 
 	private static final Color FLASH_BACKGROUND = new Color(200, 0, 0, 220);
-	/** VarbitID.SPELLBOOK: 0 = standard. */
+	/** VarbitID.SPELLBOOK: 0 = standard, 3 = Arceuus. */
 	private static final int STANDARD_SPELLBOOK = 0;
+	private static final int ARCEUUS_SPELLBOOK = 3;
+
+	/** Mark of Darkness: on you until this tick (-1 = not on you). It lasts 3 ticks a magic level, 5 times that cast with a purging staff. */
+	private int markUntilTick = -1;
+	private boolean showMark;
 
 	@Inject
 	private Client client;
@@ -53,6 +62,19 @@ public class AutocastPanel extends OverlayPanel
 		if (message.contains("Challenge started:"))
 		{
 			fightStarted = true;
+		}
+		if (message.contains("placed a Mark of Darkness upon yourself"))
+		{
+			int ticks = client.getBoostedSkillLevel(net.runelite.api.Skill.MAGIC) * 3;
+			if (wielding(ItemID.PURGING_STAFF))
+			{
+				ticks *= 5;
+			}
+			markUntilTick = client.getTickCount() + ticks;
+		}
+		else if (message.contains("Mark of Darkness has faded"))
+		{
+			markUntilTick = -1;
 		}
 	}
 
@@ -95,7 +117,7 @@ public class AutocastPanel extends OverlayPanel
 			updatedTick = tick;
 			update(tick);
 		}
-		if (shownWanted == null)
+		if (shownWanted == null && !showMark)
 		{
 			return null;
 		}
@@ -104,13 +126,21 @@ public class AutocastPanel extends OverlayPanel
 		boolean flashOn = (System.currentTimeMillis() / 500) % 2 == 0;
 		panelComponent.setBackgroundColor(flashOn ? FLASH_BACKGROUND
 			: net.runelite.client.ui.overlay.components.ComponentConstants.STANDARD_BACKGROUND_COLOR);
-		panelComponent.getChildren().add(TitleComponent.builder().text("Autocast " + shownWanted)
-			.color(flashOn ? Color.WHITE : Color.RED).build());
-		panelComponent.getChildren().add(LineComponent.builder()
-			.left("Staff:")
-			.right(shownSpell)
-			.rightColor(flashOn ? Color.WHITE : Color.RED)
-			.build());
+		if (shownWanted != null)
+		{
+			panelComponent.getChildren().add(TitleComponent.builder().text("Autocast " + shownWanted)
+				.color(flashOn ? Color.WHITE : Color.RED).build());
+			panelComponent.getChildren().add(LineComponent.builder()
+				.left("Staff:")
+				.right(shownSpell)
+				.rightColor(flashOn ? Color.WHITE : Color.RED)
+				.build());
+		}
+		if (showMark)
+		{
+			panelComponent.getChildren().add(TitleComponent.builder().text("Cast Mark of Darkness")
+				.color(flashOn ? Color.WHITE : Color.RED).build());
+		}
 		return super.render(graphics);
 	}
 
@@ -118,6 +148,7 @@ public class AutocastPanel extends OverlayPanel
 	private void update(int tick)
 	{
 		shownWanted = null;
+		showMark = false;
 		if (loggedInTick < 0)
 		{
 			loggedInTick = tick;
@@ -140,6 +171,12 @@ public class AutocastPanel extends OverlayPanel
 			// Out of the rooms: the next fight hasn't started
 			fightStarted = false;
 		}
+		// Mark of Darkness, in Xarth's room before the fight
+		showMark = config.xarthMarkReminder() && !fightStarted && region() == XARTH_REGION
+			&& client.getVarbitValue(VarbitID.SPELLBOOK) == ARCEUUS_SPELLBOOK
+			&& (carrying(ItemID.PURGING_STAFF) || wielding(ItemID.PURGING_STAFF))
+			&& (markUntilTick < 0 || tick >= markUntilTick);
+
 		String spell = harmAutocast;
 		if (wanted == null || fightStarted || spell == null || client.getVarbitValue(VarbitID.SPELLBOOK) != STANDARD_SPELLBOOK
 			|| wanted.equalsIgnoreCase(spell))
@@ -154,6 +191,32 @@ public class AutocastPanel extends OverlayPanel
 	private boolean inKnownPlace()
 	{
 		return client.getLocalPlayer() != null && client.getTopLevelWorldView() != null;
+	}
+
+	/** Whether you're wielding this item. */
+	private boolean wielding(int itemId)
+	{
+		net.runelite.api.ItemContainer worn = client.getItemContainer(net.runelite.api.gameval.InventoryID.WORN);
+		net.runelite.api.Item weapon = worn == null ? null : worn.getItem(net.runelite.api.EquipmentInventorySlot.WEAPON.getSlotIdx());
+		return weapon != null && weapon.getId() == itemId;
+	}
+
+	/** Whether this item's in your inventory. */
+	private boolean carrying(int itemId)
+	{
+		net.runelite.api.ItemContainer inv = client.getItemContainer(net.runelite.api.gameval.InventoryID.INV);
+		return inv != null && inv.contains(itemId);
+	}
+
+	/** The real map region you're in (behind the instance), or -1 outside an instance. */
+	private int region()
+	{
+		net.runelite.api.Player me = client.getLocalPlayer();
+		if (me == null || client.getTopLevelWorldView() == null || !client.getTopLevelWorldView().isInstance())
+		{
+			return -1;
+		}
+		return net.runelite.api.coords.WorldPoint.fromLocalInstance(client, me.getLocalLocation()).getRegionID();
 	}
 
 	/** Whether the weapon you're wielding is a harmonised nightmare staff. */

@@ -30,7 +30,7 @@ public abstract class EncounterOverlay extends Overlay
 
 	/** The border stroke, kept between frames (remade only when the width setting changes). */
 	private BasicStroke stroke;
-	private int strokeWidth = -1;
+	private float strokeWidth = -1;
 
 	protected EncounterOverlay(FracturedArchiveConfig config)
 	{
@@ -52,7 +52,7 @@ public abstract class EncounterOverlay extends Overlay
 	protected abstract void renderEncounter(Graphics2D graphics);
 
 	/** Fills and outlines a single tile. */
-	protected void renderTile(Graphics2D graphics, WorldPoint point, Color border, Color fill, int borderWidth)
+	protected void renderTile(Graphics2D graphics, WorldPoint point, Color border, Color fill, float borderWidth)
 	{
 		if (point == null)
 		{
@@ -67,7 +67,7 @@ public abstract class EncounterOverlay extends Overlay
 	}
 
 	/** Fills and outlines a polygon. Either color can be null to skip that part. */
-	protected void renderPoly(Graphics2D graphics, Polygon poly, Color border, Color fill, int borderWidth)
+	protected void renderPoly(Graphics2D graphics, Polygon poly, Color border, Color fill, float borderWidth)
 	{
 		if (poly == null)
 		{

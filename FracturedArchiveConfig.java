@@ -106,15 +106,14 @@ public interface FracturedArchiveConfig extends Config
 		return 50;
 	}
 
-	@Range(min = 1, max = 5)
 	@ConfigItem(
 		keyName = "borderWidth",
 		name = "Border width",
-		description = "Thickness of tile outlines",
+		description = "Thickness of tile outlines (steps of 0.1)",
 		position = 2,
 		section = generalSection
 	)
-	default int borderWidth()
+	default double borderWidth()
 	{
 		return 1;
 	}
@@ -294,6 +293,18 @@ public interface FracturedArchiveConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "ezekielCrossingSpots",
+		name = "Highlight four-sword spots",
+		description = "With four swords up and their crossing in a corner, mark that corner's tiles 1, 2 and 3; in the middle of the north or south edge, the two tiles either side of it (the eastern one as 1); in the middle of the east edge, the two tiles south of it as 1 and 2; in the middle of the west edge, 1 and 2 to the south (2 on the start tile) and one to the north",
+		position = 5,
+		section = ezekielSection
+	)
+	default boolean ezekielCrossingSpots()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "ezekielSwordTimer",
 		name = "Sword counter",
 		description = "Count down the ticks above each sword until it goes off",
@@ -330,10 +341,22 @@ public interface FracturedArchiveConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "ezekielLureSpot",
+		name = "Highlight lure spot",
+		description = "While no swords are up (and not in his finale), outline where to lure him: the 3x3 against the middle of the west wall, directly above the start tile (where four swords cross there). Red, green once he's standing exactly on it",
+		position = 6,
+		section = ezekielSection
+	)
+	default boolean ezekielLureSpot()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "ezekielStarCracks",
 		name = "Highlight star cracks",
 		description = "Mark the tiles of the special's star cracks until they explode",
-		position = 5,
+		position = 7,
 		section = ezekielSection
 	)
 	default boolean ezekielStarCracks()
@@ -342,10 +365,22 @@ public interface FracturedArchiveConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "ezekielStarTicks",
+		name = "Star explosion ticks",
+		description = "On each star tile, the ticks until it explodes (small)",
+		position = 8,
+		section = ezekielSection
+	)
+	default boolean ezekielStarTicks()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "ezekielFinaleFront",
 		name = "Highlight finale dodge row",
 		description = "During the finale, mark the far row of the 3x3 in front of Ezekiel (where to dodge to)",
-		position = 6,
+		position = 9,
 		section = ezekielSection
 	)
 	default boolean ezekielFinaleFront()
@@ -357,7 +392,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "ezekielAutocastReminder",
 		name = "Wind Surge reminder",
 		description = "In Ezekiel's room on the standard spellbook: a box above the chat box when your harmonised nightmare staff's autocast (the last one set) isn't Wind Surge",
-		position = 7,
+		position = 10,
 		section = ezekielSection
 	)
 	default boolean ezekielAutocastReminder()
@@ -454,10 +489,22 @@ public interface FracturedArchiveConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "xarthCorpseDestination",
+		name = "Corpse destination",
+		description = "Outline the tile next to Xarth where each corpse will stop, with its counter (cyan)",
+		position = 3,
+		section = xarthSection
+	)
+	default boolean xarthCorpseDestination()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "xarthFireballs",
 		name = "Highlight fireballs",
 		description = "Mark where each of Xarth's fireballs will land (where a corpse spawns), with the ticks until it does (orange)",
-		position = 3,
+		position = 4,
 		section = xarthSection
 	)
 	default boolean xarthFireballs()
@@ -494,10 +541,22 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "xarthAutocastReminder",
 		name = "Water Surge reminder",
 		description = "In Xarth's room on the standard spellbook: a box above the chat box when your harmonised nightmare staff's autocast (the last one set) isn't Water Surge",
-		position = 4,
+		position = 5,
 		section = xarthSection
 	)
 	default boolean xarthAutocastReminder()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "xarthMarkReminder",
+		name = "Mark of Darkness reminder",
+		description = "In Xarth's room before the fight, on the Arceuus spellbook with a purging staff: a box above the chat box while Mark of Darkness isn't on you",
+		position = 6,
+		section = xarthSection
+	)
+	default boolean xarthMarkReminder()
 	{
 		return true;
 	}
@@ -507,8 +566,8 @@ public interface FracturedArchiveConfig extends Config
 	@ConfigItem(
 		keyName = "dagonhaiPortals",
 		name = "Highlight imp portals",
-		description = "Highlight the imp portals in the corners (purple), and the tile next to all of them to close them at once (green)",
-		position = 1,
+		description = "Highlight the imp portals in the corners (purple), and the tiles next to both of them, or to at least two when there are three (green). Between shield breaks, where the next ones will open (the next corner clockwise) and where to stand for them, faded",
+		position = 2,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiPortals()
@@ -519,8 +578,8 @@ public interface FracturedArchiveConfig extends Config
 	@ConfigItem(
 		keyName = "dagonhaiElements",
 		name = "Highlight elemental channels",
-		description = "Highlight a wizard channelling an element, with its name: blue water, orange fire, white air, green earth",
-		position = 2,
+		description = "Highlight a wizard channelling an element in its color: blue water, orange fire, white air, green earth",
+		position = 3,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiElements()
@@ -532,7 +591,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "dagonhaiIncantations",
 		name = "Highlight incantations",
 		description = "Highlight the monk about to call on a god (\"Incantation\" at \"What have we here?\"), then which god: Zamorak, Bandos or Saradomin",
-		position = 3,
+		position = 4,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiIncantations()
@@ -541,10 +600,46 @@ public interface FracturedArchiveConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "dagonhaiChantCountdown",
+		name = "Next chant counter",
+		description = "Over the monk who'll call on a god next, which god and the ticks until it (white, red from 10 ticks; every 50 ticks, the monks taking turns: Zamorak, Bandos, Saradomin)",
+		position = 5,
+		section = dagonhaitrioSection
+	)
+	default boolean dagonhaiChantCountdown()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "dagonhaiSurgeCountdown",
+		name = "Next surge counter",
+		description = "Under the counter of whoever calls the next element: \"Surge\" and the ticks until it (the monks every 50 ticks, taking turns; the elder every 51, later when his shield's broken)",
+		position = 6,
+		section = dagonhaitrioSection
+	)
+	default boolean dagonhaiSurgeCountdown()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "dagonhaiCauldronCountdown",
+		name = "Cauldron move counter",
+		description = "Over the cauldron, the ticks until it sets off for its next corner (every 50 ticks, small)",
+		position = 7,
+		section = dagonhaitrioSection
+	)
+	default boolean dagonhaiCauldronCountdown()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "dagonhaiShockwave",
 		name = "Highlight Bandos shockwave",
 		description = "The Bandos shockwave ring as it spreads: filled where it is now, outlined where it'll be next tick (brown)",
-		position = 4,
+		position = 8,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiShockwave()
@@ -556,7 +651,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "dagonhaiLightning",
 		name = "Highlight Saradomin lightning",
 		description = "Saradomin's lightning strike tiles until they strike: yellow heals, blue hurts",
-		position = 5,
+		position = 9,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiLightning()
@@ -568,7 +663,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "dagonhaiFlames",
 		name = "Highlight Zamorak flames",
 		description = "Zamorak's flame glyphs on the floor until they erupt (red)",
-		position = 6,
+		position = 10,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiFlames()
@@ -580,7 +675,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "dagonhaiTomePath",
 		name = "Highlight tome path",
 		description = "The path a god tome takes to the cauldron, where to stand to block it (in the god's color)",
-		position = 7,
+		position = 11,
 		section = dagonhaitrioSection
 	)
 	default boolean dagonhaiTomePath()
@@ -600,13 +695,25 @@ public interface FracturedArchiveConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "dagonhaiElderProjectiles",
+		name = "Projectile ticks",
+		description = "On the elder's projectiles aimed at you, the ticks until they hit (cyan magic, green ranged)",
+		position = 1,
+		section = dagonhaitrioSection
+	)
+	default boolean dagonhaiElderProjectiles()
+	{
+		return true;
+	}
+
 	// Necromancer (Moia)
 
 	@ConfigItem(
 		keyName = "moiaMagicCounter",
 		name = "Projectile ticks",
 		description = "On Moia's slow magic projectile aimed at you, the ticks until it hits (cyan)",
-		position = 3,
+		position = 4,
 		section = necromancerSection
 	)
 	default boolean moiaMagicCounter()
@@ -618,7 +725,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "moiaCough",
 		name = "Cough tracker",
 		description = "Highlight everyone coughing (yellow tiles), and list the players with how many coughs they have left, from 4, in a box above the chat box",
-		position = 6,
+		position = 7,
 		section = necromancerSection
 	)
 	default boolean moiaCough()
@@ -629,8 +736,8 @@ public interface FracturedArchiveConfig extends Config
 	@ConfigItem(
 		keyName = "moiaBinders",
 		name = "Highlight undead binders",
-		description = "Highlight each undead binder's tile: white, or green for the one on the centre spot of their grid",
-		position = 4,
+		description = "Highlight each undead binder's tile: white, green for the one on the centre spot of their grid, red for the one on spot 8 (it steps onto the centre next)",
+		position = 5,
 		section = necromancerSection
 	)
 	default boolean moiaBinders()
@@ -652,12 +759,24 @@ public interface FracturedArchiveConfig extends Config
 
 	@ConfigItem(
 		keyName = "moiaEnrageAttacks",
-		name = "Enrage attack counter",
-		description = "In the enrage: ticks until her next attack over Moia (every 5 ticks, green), with the enrage charge count smaller under it",
+		name = "Attack counter",
+		description = "Ticks until her next attack over Moia (every 5 ticks, specials included, green), with the enrage charge count smaller under it",
 		position = 2,
 		section = necromancerSection
 	)
 	default boolean moiaEnrageAttacks()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "moiaBinderAttacks",
+		name = "Binder attack counter",
+		description = "Over each undead binder attacking you: ticks until its next hit (every 5 ticks, red)",
+		position = 3,
+		section = necromancerSection
+	)
+	default boolean moiaBinderAttacks()
 	{
 		return true;
 	}
@@ -678,7 +797,7 @@ public interface FracturedArchiveConfig extends Config
 		keyName = "moiaBinderSpots",
 		name = "Highlight binder spots",
 		description = "Mark the 9 spots the undead binders stand on, numbered in the order they walk them (until she enrages)",
-		position = 5,
+		position = 6,
 		section = necromancerSection
 	)
 	default boolean moiaBinderSpots()
@@ -915,18 +1034,4 @@ public interface FracturedArchiveConfig extends Config
 	{
 		return true;
 	}
-
-	// Each encounter's settings go in its section above, for example:
-	//
-	// @ConfigItem(
-	// 	keyName = "borkSmorkHighlight",
-	// 	name = "Smork highlight",
-	// 	description = "Highlights the Smorks",
-	// 	position = 0,
-	// 	section = borkSection
-	// )
-	// default boolean borkSmorkHighlight()
-	// {
-	// 	return true;
-	// }
 }

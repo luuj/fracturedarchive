@@ -148,7 +148,7 @@ public class BorkOverlay extends EncounterOverlay
 		if (center != null)
 		{
 			renderPoly(graphics, Perspective.getCanvasTilePoly(client, center),
-				FIRE_BORDER, FIRE_FILL, config.borderWidth());
+				FIRE_BORDER, FIRE_FILL, (float) config.borderWidth());
 		}
 	}
 }

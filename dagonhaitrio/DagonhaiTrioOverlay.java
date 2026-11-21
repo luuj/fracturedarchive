@@ -19,6 +19,9 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 {
 	private static final Color PORTAL = new Color(170, 0, 255);
 	private static final Color CLOSE_SPOT = Color.GREEN;
+	/** The next rifts and where to stand for them, before they open (faded). */
+	private static final Color NEXT_PORTAL = new Color(170, 0, 255, 110);
+	private static final Color NEXT_SPOT = new Color(0, 255, 0, 110);
 	private static final Color FIRE = new Color(255, 115, 0);
 	private static final Color WATER = new Color(0, 120, 255);
 	private static final Color AIR = Color.WHITE;
@@ -29,6 +32,8 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 	private static final Color SHOCKWAVE = new Color(160, 120, 60);
 	private static final Color HEAL = Color.YELLOW;
 	private static final Color HURT = new Color(0, 120, 255);
+	/** The next chant and surge counters turn red at this many ticks or fewer. */
+	private static final int SOON_TICKS = 10;
 
 	@Inject
 	private DagonhaiTrio encounter;
@@ -60,6 +65,25 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 			}
 		}
 
+		if (config.dagonhaiElderProjectiles())
+		{
+			// Like Projectile Ticks: the elder's projectiles at you, with the ticks until they hit
+			for (java.util.Map.Entry<net.runelite.api.Projectile, Boolean> e : encounter.getElderProjectiles().entrySet())
+			{
+				net.runelite.api.Projectile p = e.getKey();
+				int cycles = p.getRemainingCycles();
+				if (cycles <= 0)
+				{
+					continue;
+				}
+				Point point = net.runelite.api.Perspective.localToCanvas(client, (int) p.getX(), (int) p.getY(), (int) p.getZ());
+				if (point != null)
+				{
+					renderText(graphics, point, Integer.toString((cycles + 29) / 30), e.getValue() ? Color.CYAN : Color.GREEN);
+				}
+			}
+		}
+
 		if (config.dagonhaiPortals())
 		{
 			// The imp portals in the corners
@@ -69,33 +93,28 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 				outline(graphics, portal, size(portal), PORTAL);
 			}
 
-			// Where to stand to close them all at once: tiles next to every open rift (diagonals
-			// count). Only when there's more than one, since any tile beside a lone rift would do.
-			if (portals.size() > 1)
+			// Where to stand: tiles next to (diagonals count) both rifts when there are two, or at
+			// least two of them when there are three (the 4th shield break; no tile touches all three)
+			java.util.List<net.runelite.api.coords.WorldPoint> open = new java.util.ArrayList<>();
+			for (NPC portal : portals)
 			{
-				net.runelite.api.coords.WorldPoint first = portals.get(0).getWorldLocation();
-				for (int dx = -1; dx <= 1; dx++)
-				{
-					for (int dy = -1; dy <= 1; dy++)
-					{
-						net.runelite.api.coords.WorldPoint tile = first.dx(dx).dy(dy);
-						boolean all = true;
-						for (NPC portal : portals)
-						{
-							net.runelite.api.coords.WorldPoint p = portal.getWorldLocation();
-							int d = Math.max(Math.abs(p.getX() - tile.getX()), Math.abs(p.getY() - tile.getY()));
-							if (d != 1 || p.getPlane() != tile.getPlane())
-							{
-								all = false;
-								break;
-							}
-						}
-						if (all)
-						{
-							renderTile(graphics, tile, CLOSE_SPOT, new Color(0, 255, 0, 60), config.borderWidth());
-						}
-					}
-				}
+				open.add(portal.getWorldLocation());
+			}
+			for (net.runelite.api.coords.WorldPoint tile : standTiles(open))
+			{
+				renderTile(graphics, tile, CLOSE_SPOT, new Color(0, 255, 0, 60), (float) config.borderWidth());
+			}
+
+			// Before the next shield break: where its rifts will open (the next corner clockwise),
+			// and where to stand for them, faded
+			java.util.List<net.runelite.api.coords.WorldPoint> next = encounter.getNextRifts();
+			for (net.runelite.api.coords.WorldPoint rift : next)
+			{
+				renderTile(graphics, rift, NEXT_PORTAL, null, (float) config.borderWidth());
+			}
+			for (net.runelite.api.coords.WorldPoint tile : standTiles(next))
+			{
+				renderTile(graphics, tile, NEXT_SPOT, null, (float) config.borderWidth());
 			}
 		}
 
@@ -125,11 +144,11 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 					Polygon poly = Perspective.getCanvasTilePoly(client, g.getLocation());
 					if (ticks == 0)
 					{
-						renderPoly(graphics, poly, SHOCKWAVE, new Color(SHOCKWAVE.getRed(), SHOCKWAVE.getGreen(), SHOCKWAVE.getBlue(), 90), config.borderWidth());
+						renderPoly(graphics, poly, SHOCKWAVE, new Color(SHOCKWAVE.getRed(), SHOCKWAVE.getGreen(), SHOCKWAVE.getBlue(), 90), (float) config.borderWidth());
 					}
 					else
 					{
-						renderPoly(graphics, poly, SHOCKWAVE, null, config.borderWidth());
+						renderPoly(graphics, poly, SHOCKWAVE, null, (float) config.borderWidth());
 					}
 				}
 			}
@@ -157,7 +176,7 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 						continue;
 					}
 					renderPoly(graphics, Perspective.getCanvasTilePoly(client, g.getLocation()), c,
-						new Color(c.getRed(), c.getGreen(), c.getBlue(), 50), config.borderWidth());
+						new Color(c.getRed(), c.getGreen(), c.getBlue(), 50), (float) config.borderWidth());
 				}
 			}
 		}
@@ -179,7 +198,7 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 						continue;
 					}
 					renderPoly(graphics, Perspective.getCanvasTilePoly(client, g.getLocation()), ZAMORAK,
-						new Color(255, 0, 0, 60), config.borderWidth());
+						new Color(255, 0, 0, 60), (float) config.borderWidth());
 				}
 			}
 		}
@@ -213,20 +232,68 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 							continue;
 					}
 					renderPoly(graphics, Perspective.getCanvasTilePoly(client, g.getLocation()), c,
-						new Color(c.getRed(), c.getGreen(), c.getBlue(), 60), config.borderWidth());
+						new Color(c.getRed(), c.getGreen(), c.getBlue(), 60), (float) config.borderWidth());
 				}
 			}
 		}
 
 		if (config.dagonhaiElements())
 		{
-			// A wizard channelling an element: its tiles in that element's color, with the element's
-			// name (size 12, like "Tank")
+			// A wizard channelling an element: its tiles in that element's color
 			for (Map.Entry<NPC, DagonhaiTrio.Element> e : encounter.getChannels().entrySet())
 			{
-				Color c = elementColor(e.getValue());
-				outline(graphics, e.getKey(), size(e.getKey()), c);
-				label(graphics, e.getKey(), elementName(e.getValue()), c);
+				outline(graphics, e.getKey(), size(e.getKey()), elementColor(e.getValue()));
+			}
+		}
+
+		NPC chanter = config.dagonhaiChantCountdown() ? encounter.getChantMonk() : null;
+		if (chanter != null)
+		{
+			// The next chant: over that monk, the god and the ticks until it, white
+			// (size 12, like the element and god labels)
+			DagonhaiTrio.God god = encounter.getChantGod();
+			String text = godName(god) + " " + encounter.getChantTicks();
+			java.awt.Font font = graphics.getFont();
+			graphics.setFont(font.deriveFont(12f));
+			Point point = chanter.getCanvasTextLocation(graphics, text, config.textZ());
+			if (point != null)
+			{
+				// Red once it's 10 ticks or less away
+				renderText(graphics, point, text, encounter.getChantTicks() <= SOON_TICKS ? Color.RED : Color.WHITE);
+			}
+			graphics.setFont(font);
+		}
+
+		NPC cauldron = config.dagonhaiCauldronCountdown() ? encounter.getCauldron() : null;
+		if (cauldron != null)
+		{
+			// Ticks until the cauldron sets off for its next corner (size 12)
+			String text = Integer.toString(encounter.getCauldronTicks());
+			java.awt.Font font = graphics.getFont();
+			graphics.setFont(font.deriveFont(12f));
+			Point point = cauldron.getCanvasTextLocation(graphics, text, config.textZ());
+			if (point != null)
+			{
+				renderText(graphics, point, text, Color.WHITE);
+			}
+			graphics.setFont(font);
+		}
+
+		if (config.dagonhaiSurgeCountdown())
+		{
+			// The next element surge only (the monk's or the elder's, whichever comes first):
+			// "Surge N" (size 12) under that wizard's counter spot
+			NPC monk = encounter.getSurgeMonk();
+			NPC surgeElder = encounter.getSurgeElder();
+			if (monk != null && (surgeElder == null || encounter.getMonkSurgeTicks() <= encounter.getElderSurgeTicks()))
+			{
+				int ticks = encounter.getMonkSurgeTicks();
+				renderStackedText(graphics, monk, "Surge " + ticks, ticks <= SOON_TICKS ? Color.RED : Color.WHITE, 12f);
+			}
+			else if (surgeElder != null)
+			{
+				int ticks = encounter.getElderSurgeTicks();
+				renderStackedText(graphics, surgeElder, "Surge " + ticks, ticks <= SOON_TICKS ? Color.RED : Color.WHITE, 12f);
 			}
 		}
 
@@ -243,11 +310,47 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 			for (Map.Entry<NPC, DagonhaiTrio.God> e : encounter.getIncantations().entrySet())
 			{
 				NPC wizard = e.getKey();
-				Color c = godColor(e.getValue());
+				Color c = Color.WHITE;
 				outline(graphics, wizard, size(wizard), c);
 				label(graphics, wizard, godName(e.getValue()), c);
 			}
 		}
+	}
+
+	/** Tiles next to (diagonals count) both rifts, or at least two when there are three or more. */
+	private static java.util.Set<net.runelite.api.coords.WorldPoint> standTiles(java.util.List<net.runelite.api.coords.WorldPoint> rifts)
+	{
+		java.util.Set<net.runelite.api.coords.WorldPoint> tiles = new java.util.HashSet<>();
+		if (rifts.size() < 2)
+		{
+			return tiles;
+		}
+		for (net.runelite.api.coords.WorldPoint r : rifts)
+		{
+			for (int dx = -1; dx <= 1; dx++)
+			{
+				for (int dy = -1; dy <= 1; dy++)
+				{
+					net.runelite.api.coords.WorldPoint tile = r.dx(dx).dy(dy);
+					int touching = 0;
+					boolean onRift = false;
+					for (net.runelite.api.coords.WorldPoint p : rifts)
+					{
+						int d = Math.max(Math.abs(p.getX() - tile.getX()), Math.abs(p.getY() - tile.getY()));
+						if (p.getPlane() == tile.getPlane())
+						{
+							touching += d == 1 ? 1 : 0;
+							onRift |= d == 0;
+						}
+					}
+					if (!onRift && touching >= 2)
+					{
+						tiles.add(tile);
+					}
+				}
+			}
+		}
+		return tiles;
 	}
 
 	/** A word on the NPC's tiles, at size 12. */
@@ -268,21 +371,6 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 		graphics.setFont(font);
 	}
 
-	private static String elementName(DagonhaiTrio.Element element)
-	{
-		switch (element)
-		{
-			case FIRE:
-				return "Fire";
-			case WATER:
-				return "Water";
-			case AIR:
-				return "Air";
-			default:
-				return "Earth";
-		}
-	}
-
 	private static int size(NPC npc)
 	{
 		NPCComposition comp = npc.getComposition();
@@ -298,7 +386,7 @@ public class DagonhaiTrioOverlay extends EncounterOverlay
 			return;
 		}
 		Polygon poly = Perspective.getCanvasTileAreaPoly(client, lp, size);
-		renderPoly(graphics, poly, color, new Color(color.getRed(), color.getGreen(), color.getBlue(), 40), config.borderWidth());
+		renderPoly(graphics, poly, color, new Color(color.getRed(), color.getGreen(), color.getBlue(), 40), (float) config.borderWidth());
 	}
 
 	private static Color elementColor(DagonhaiTrio.Element element)

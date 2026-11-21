@@ -109,16 +109,56 @@ public class EzekielOverlay extends EncounterOverlay
 			renderSwordCrossing(graphics, wv);
 		}
 
+		// (not in the finale/enrage)
+		if (config.ezekielLureSpot() && encounter.getSwords().isEmpty() && encounter.getFinaleTicks() < 0
+			&& client.getLocalPlayer() != null)
+		{
+			// No swords up: where to lure him, the 3x3 against the middle of the west wall, right
+			// above your "start" tile (27,29): where four swords cross there
+			renderLureArea(graphics, wv, client.getLocalPlayer().getWorldLocation().getPlane());
+		}
+
+		if (config.ezekielStarTicks())
+		{
+			// Each star tile's explosion is queued the moment he casts it (about 3.2 ticks ahead) and
+			// hits twice, 2 ticks apart: the ticks until the next hit, small and white, on the tile
+			java.awt.Font font = graphics.getFont();
+			graphics.setFont(font.deriveFont(12f));
+			int now = client.getGameCycle();
+			for (java.util.Map.Entry<LocalPoint, Integer> e : encounter.getStarExplosions().entrySet())
+			{
+				int first = e.getValue() - now;
+				boolean second = first <= 0;
+				int cycles = second ? first + Ezekiel.STAR_SECOND_HIT_CYCLES : first;
+				if (cycles <= 0)
+				{
+					continue;
+				}
+				String text = Integer.toString((cycles + 29) / 30);
+				Point p = Perspective.getCanvasTextLocation(client, graphics, e.getKey(), text, 0);
+				if (p != null)
+				{
+					renderText(graphics, p, text, Color.WHITE);
+				}
+			}
+			graphics.setFont(font);
+		}
+
 		if (config.ezekielStarCracks())
 		{
+			// Every star tile until its second hit (2 ticks after the explosion, which has no
+			// graphic of its own), plus any crack/marker graphics
+			java.util.Set<LocalPoint> starTiles = new java.util.HashSet<>(encounter.getStarExplosions().keySet());
 			for (GraphicsObject g : wv.getGraphicsObjects())
 			{
-				int id = g.getId();
-				if (STAR_GRAPHICS.contains(id))
+				if (STAR_GRAPHICS.contains(g.getId()))
 				{
-					renderPoly(graphics, Perspective.getCanvasTilePoly(client, g.getLocation()),
-						STAR_BORDER, STAR_FILL, config.borderWidth());
+					starTiles.add(g.getLocation());
 				}
+			}
+			for (LocalPoint lp : starTiles)
+			{
+				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), STAR_BORDER, STAR_FILL, (float) config.borderWidth());
 			}
 		}
 
@@ -247,7 +287,7 @@ public class EzekielOverlay extends EncounterOverlay
 		for (int i = -half; i <= size - 1 - half; i++)
 		{
 			LocalPoint lp = rowMiddle.plus(dy * i * tile, dx * i * tile);
-			renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), safe, safeFill, config.borderWidth());
+			renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), safe, safeFill, (float) config.borderWidth());
 
 			// Once this round's strikes are known: which back-row tile to stand on 1st, 2nd, 3rd
 			Integer step = order.get(net.runelite.api.coords.WorldPoint.fromLocal(client, lp));
@@ -313,7 +353,7 @@ public class EzekielOverlay extends EncounterOverlay
 		if (!area.isEmpty())
 		{
 			// Outline only, in the sword lane color
-			graphics.setStroke(new BasicStroke(config.borderWidth()));
+			graphics.setStroke(new BasicStroke((float) config.borderWidth()));
 			graphics.setColor(SWORD_BORDER);
 			graphics.draw(area);
 
@@ -333,6 +373,145 @@ public class EzekielOverlay extends EncounterOverlay
 				Point p = Perspective.getCanvasTextLocation(client, graphics, middle, "X-section", 0);
 				renderText(graphics, p, "X-section", SWORD_BORDER);
 				graphics.setFont(font);
+
+				if (config.ezekielCrossingSpots())
+				{
+					renderCrossingSpots(graphics, wv, middle);
+				}
+			}
+		}
+	}
+
+	/** The lure area: the 3x3 at x 27-29, y 30-32 in the room (directly above the start tile at 27,29). */
+	private void renderLureArea(Graphics2D graphics, WorldView wv, int plane)
+	{
+		java.util.List<int[]> tiles = new java.util.ArrayList<>();
+		for (int x = LURE_CENTER_X - 1; x <= LURE_CENTER_X + 1; x++)
+		{
+			for (int y = ARENA_MIDDLE - 1; y <= ARENA_MIDDLE + 1; y++)
+			{
+				tiles.add(new int[]{x, y});
+			}
+		}
+
+		Area area = new Area();
+		for (int[] t : tiles)
+		{
+			net.runelite.api.coords.WorldPoint template = net.runelite.api.coords.WorldPoint.fromRegion(EZEKIEL_REGION, t[0], t[1], plane);
+			for (net.runelite.api.coords.WorldPoint wp : net.runelite.api.coords.WorldPoint.toLocalInstance(wv, template))
+			{
+				LocalPoint lp = LocalPoint.fromWorld(wv, wp);
+				Polygon poly = lp == null ? null : Perspective.getCanvasTilePoly(client, lp);
+				if (poly != null)
+				{
+					area.add(new Area(poly));
+				}
+			}
+		}
+		if (!area.isEmpty())
+		{
+			// Red, green once he's standing exactly on it (his middle tile on its middle tile)
+			graphics.setStroke(new BasicStroke((float) config.borderWidth()));
+			graphics.setColor(ezekielOnLureSpot() ? Color.GREEN : Color.RED);
+			graphics.draw(area);
+		}
+	}
+
+	/** Whether Ezekiel (3x3) is standing exactly on the lure spot. */
+	private boolean ezekielOnLureSpot()
+	{
+		NPC ezekiel = encounter.getBoss();
+		LocalPoint lp = ezekiel == null ? null : ezekiel.getLocalLocation();
+		net.runelite.api.coords.WorldPoint at = lp == null ? null : net.runelite.api.coords.WorldPoint.fromLocalInstance(client, lp);
+		return at != null && at.getRegionID() == EZEKIEL_REGION
+			&& at.getRegionX() == LURE_CENTER_X && at.getRegionY() == ARENA_MIDDLE;
+	}
+
+	/** Ezekiel's room, as a template region. */
+	private static final int EZEKIEL_REGION = 16214;
+	/** The arena's middle tile (region coords): the floor inside the edge is 27-35 each way. */
+	private static final int ARENA_MIDDLE = 31;
+	/** The middle of the lure spot (3x3, against the west wall). */
+	private static final int LURE_CENTER_X = 28;
+	private static final Color SPOT_COLOR = Color.WHITE;
+
+	/**
+	 * Where to stand when the four-sword crossing is in a corner: three numbered tiles for that
+	 * corner, as {label, region x, region y}. Your own tile markers, so they line up with the room.
+	 */
+	private static final int[][] SW_SPOTS = {{1, 29, 27}, {2, 27, 27}, {3, 27, 30}};
+	private static final int[][] SE_SPOTS = {{1, 33, 27}, {2, 35, 27}, {3, 35, 30}};
+	private static final int[][] NE_SPOTS = {{1, 33, 35}, {2, 35, 33}, {3, 35, 32}};
+	private static final int[][] NW_SPOTS = {{1, 29, 35}, {2, 27, 33}, {3, 27, 32}};
+	/** In the middle of the south or north edge: the two tiles either side of it, the eastern one as 1 (label 0 = none). */
+	private static final int[][] SOUTH_SPOTS = {{0, 29, 27}, {1, 33, 27}};
+	private static final int[][] NORTH_SPOTS = {{0, 29, 35}, {1, 33, 35}};
+	/** The middle of the east wall: the tile south of it as 1, then the one below that as 2. */
+	private static final int[][] EAST_SPOTS = {{1, 35, 30}, {2, 35, 29}};
+	/** The middle of the west wall: 1 at 30,29, 2 on the start tile (27,29), and 27,33 unnumbered. */
+	private static final int[][] WEST_SPOTS = {{1, 30, 29}, {2, 27, 29}, {0, 27, 33}};
+
+	/** The numbered tiles for where the four-sword crossing is: a corner, or the middle of an edge. */
+	private void renderCrossingSpots(Graphics2D graphics, WorldView wv, LocalPoint middle)
+	{
+		net.runelite.api.coords.WorldPoint at = net.runelite.api.coords.WorldPoint.fromLocalInstance(client, middle);
+		if (at == null || at.getRegionID() != EZEKIEL_REGION)
+		{
+			return;
+		}
+		int dx = at.getRegionX() - ARENA_MIDDLE;
+		int dy = at.getRegionY() - ARENA_MIDDLE;
+		int[][] spots;
+		if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1)
+		{
+			// In the middle of the room: nothing to show
+			return;
+		}
+		else if (Math.abs(dx) <= 1)
+		{
+			spots = dy < 0 ? SOUTH_SPOTS : NORTH_SPOTS;
+		}
+		else if (Math.abs(dy) <= 1)
+		{
+			spots = dx < 0 ? WEST_SPOTS : EAST_SPOTS;
+		}
+		else if (dx < 0)
+		{
+			spots = dy < 0 ? SW_SPOTS : NW_SPOTS;
+		}
+		else
+		{
+			spots = dy < 0 ? SE_SPOTS : NE_SPOTS;
+		}
+
+		renderSpots(graphics, wv, spots, at.getPlane());
+	}
+
+	/** Outlines these room tiles ({label, x, y} in the room; label 0 = none), numbered if labelled. */
+	private void renderSpots(Graphics2D graphics, WorldView wv, int[][] spots, int plane)
+	{
+		for (int[] spot : spots)
+		{
+			net.runelite.api.coords.WorldPoint template =
+				net.runelite.api.coords.WorldPoint.fromRegion(EZEKIEL_REGION, spot[1], spot[2], plane);
+			for (net.runelite.api.coords.WorldPoint wp : net.runelite.api.coords.WorldPoint.toLocalInstance(wv, template))
+			{
+				LocalPoint lp = LocalPoint.fromWorld(wv, wp);
+				if (lp == null)
+				{
+					continue;
+				}
+				Polygon poly = Perspective.getCanvasTilePoly(client, lp);
+				if (poly != null)
+				{
+					renderPoly(graphics, poly, SPOT_COLOR, null, (float) config.borderWidth());
+				}
+				if (spot[0] > 0)
+				{
+					String label = Integer.toString(spot[0]);
+					Point p = Perspective.getCanvasTextLocation(client, graphics, lp, label, 0);
+					renderText(graphics, p, label, SPOT_COLOR);
+				}
 			}
 		}
 	}
@@ -424,7 +603,7 @@ public class EzekielOverlay extends EncounterOverlay
 
 		if (!lane.isEmpty())
 		{
-			graphics.setStroke(new BasicStroke(config.borderWidth()));
+			graphics.setStroke(new BasicStroke((float) config.borderWidth()));
 			graphics.setColor(SWORD_FILL);
 			graphics.fill(lane);
 			graphics.setColor(SWORD_BORDER);

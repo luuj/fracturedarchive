@@ -40,9 +40,27 @@ public class XarthOverlay extends EncounterOverlay
 				{
 					continue;
 				}
-				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), FIREBALL_BORDER, FIREBALL_FILL, config.borderWidth());
+				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), FIREBALL_BORDER, FIREBALL_FILL, (float) config.borderWidth());
 				String text = Integer.toString((cycles + 29) / 30);
 				renderText(graphics, Perspective.getCanvasTextLocation(client, graphics, lp, text, 0), text, FIREBALL_BORDER);
+			}
+		}
+
+		if (config.xarthCorpseDestination())
+		{
+			// Where each corpse will stop, with the same count as over the corpse
+			java.util.Map<NPC, Integer> ticks = encounter.getCorpseTicks();
+			for (java.util.Map.Entry<NPC, net.runelite.api.coords.WorldPoint> e : encounter.getCorpseDestinations().entrySet())
+			{
+				LocalPoint lp = LocalPoint.fromWorld(client, e.getValue());
+				Integer left = ticks.get(e.getKey());
+				if (lp == null || left == null)
+				{
+					continue;
+				}
+				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), Color.CYAN, null, (float) config.borderWidth());
+				String text = Integer.toString(left);
+				renderText(graphics, Perspective.getCanvasTextLocation(client, graphics, lp, text, 0), text, Color.CYAN);
 			}
 		}
 

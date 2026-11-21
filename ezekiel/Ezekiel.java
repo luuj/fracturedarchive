@@ -104,6 +104,7 @@ public class Ezekiel extends Encounter
 	{
 		super.reset();
 		swords.clear();
+		starExplosions.clear();
 		roomCenter = null;
 		attackTicks = 0;
 		attackAnimation = -1;
@@ -241,6 +242,11 @@ public class Ezekiel extends Encounter
 	@Override
 	public void onGraphicsObjectCreated(net.runelite.api.events.GraphicsObjectCreated event)
 	{
+		if (event.getGraphicsObject().getId() == net.runelite.api.gameval.SpotanimID.VFX_EZEKIEL_STAR_EXPLOSION01)
+		{
+			// A star tile: its explosion's queued now (about 3.2 ticks ahead); it hits again 2 ticks later
+			starExplosions.put(event.getGraphicsObject().getLocation(), event.getGraphicsObject().getStartCycle());
+		}
 		if (inFinale())
 		{
 			net.runelite.api.GraphicsObject g = event.getGraphicsObject();
@@ -261,6 +267,18 @@ public class Ezekiel extends Encounter
 				strikeArea.add(wp);
 			}
 		}
+	}
+
+	/** Star tiles and the game cycle each first explodes on (it hits again 2 ticks, 60 cycles, later). */
+	private final java.util.Map<net.runelite.api.coords.LocalPoint, Integer> starExplosions = new java.util.HashMap<>();
+	public static final int STAR_SECOND_HIT_CYCLES = 60;
+
+	/** The star tiles still to hit, with the game cycle of their first explosion. */
+	public java.util.Map<net.runelite.api.coords.LocalPoint, Integer> getStarExplosions()
+	{
+		int now = client.getGameCycle();
+		starExplosions.values().removeIf(start -> start + STAR_SECOND_HIT_CYCLES <= now);
+		return starExplosions;
 	}
 
 	@Override

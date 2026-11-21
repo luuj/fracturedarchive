@@ -56,7 +56,7 @@ public class DreadnothOverlay extends EncounterOverlay
 				{
 					poly = Perspective.getCanvasTilePoly(client, object.getLocalLocation());
 				}
-				renderPoly(graphics, poly, SPLATTER_BORDER, SPLATTER_FILL, config.borderWidth());
+				renderPoly(graphics, poly, SPLATTER_BORDER, SPLATTER_FILL, (float) config.borderWidth());
 			}
 		}
 
@@ -92,7 +92,7 @@ public class DreadnothOverlay extends EncounterOverlay
 			for (Map.Entry<Projectile, LocalPoint> entry : encounter.getIncoming().entrySet())
 			{
 				LocalPoint target = entry.getValue();
-				renderPoly(graphics, Perspective.getCanvasTilePoly(client, target), INCOMING_COLOR, null, config.borderWidth());
+				renderPoly(graphics, Perspective.getCanvasTilePoly(client, target), INCOMING_COLOR, null, (float) config.borderWidth());
 
 				int cycles = entry.getKey().getRemainingCycles();
 				if (config.dreadnothIncomingTicks() && cycles > 0)

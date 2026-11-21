@@ -172,6 +172,51 @@ public class Xarth extends Encounter
 	private static final int CORPSE_WAIT_TICKS = 2;
 	private final java.util.Map<NPC, Integer> corpseSpawnTicks = new java.util.WeakHashMap<>();
 
+	/**
+	 * The tile a corpse here walks to: a tile a tick toward Xarth, diagonally while it's off on both
+	 * axes, until it's next to him (diagonals count). Right for 24 of 24 corpses in the logs.
+	 */
+	private net.runelite.api.coords.WorldPoint corpseDestination(net.runelite.api.coords.WorldPoint p)
+	{
+		net.runelite.api.coords.WorldPoint sw = boss.getWorldLocation();
+		int size = boss.getComposition() != null ? boss.getComposition().getSize() : 1;
+		int x = p.getX();
+		int y = p.getY();
+		for (int i = 0; i < 64; i++)
+		{
+			int dx = sw.getX() > x ? sw.getX() - x : x > sw.getX() + size - 1 ? x - (sw.getX() + size - 1) : 0;
+			int dy = sw.getY() > y ? sw.getY() - y : y > sw.getY() + size - 1 ? y - (sw.getY() + size - 1) : 0;
+			if (Math.max(dx, dy) <= 1)
+			{
+				break;
+			}
+			if (dx > 0)
+			{
+				x += sw.getX() > x ? 1 : -1;
+			}
+			if (dy > 0)
+			{
+				y += sw.getY() > y ? 1 : -1;
+			}
+		}
+		return new net.runelite.api.coords.WorldPoint(x, y, p.getPlane());
+	}
+
+	/** Where each walking corpse will stop. */
+	java.util.Map<NPC, net.runelite.api.coords.WorldPoint> getCorpseDestinations()
+	{
+		java.util.Map<NPC, net.runelite.api.coords.WorldPoint> out = new java.util.HashMap<>();
+		if (boss == null)
+		{
+			return out;
+		}
+		for (NPC npc : getCorpseTicks().keySet())
+		{
+			out.put(npc, corpseDestination(npc.getWorldLocation()));
+		}
+		return out;
+	}
+
 	java.util.Map<NPC, Integer> getCorpseTicks()
 	{
 		java.util.Map<NPC, Integer> corpses = new java.util.HashMap<>();

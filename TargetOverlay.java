@@ -79,7 +79,7 @@ class TargetOverlay extends EncounterOverlay
 		if (player != null)
 		{
 			renderTile(graphics, player.getWorldLocation(), color,
-				new Color(color.getRed(), color.getGreen(), color.getBlue(), 40), config.borderWidth());
+				new Color(color.getRed(), color.getGreen(), color.getBlue(), 40), (float) config.borderWidth());
 		}
 	}
 }

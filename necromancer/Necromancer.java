@@ -54,9 +54,8 @@ public class Necromancer extends Encounter
 		return overlay;
 	}
 
-	/** Her slow magic projectile (lands 6 ticks after it's thrown) and the fast ranged one. */
+	/** Her slow magic projectile (lands 6 ticks after it's thrown; her ranged one is 4214). */
 	static final int MAGIC_PROJECTILE = 4213;
-	static final int RANGED_PROJECTILE = 4214;
 	/** The cough (smoke cloud) projectile. */
 	static final int COUGH_PROJECTILE = 4218;
 	/**
@@ -165,6 +164,12 @@ public class Necromancer extends Encounter
 		return spots;
 	}
 
+	/** The spot before the centre in walking order (west): its binder steps onto the centre next. */
+	net.runelite.api.coords.WorldPoint getBinderBeforeCenter()
+	{
+		return moiaStart == null ? null : moiaStart.dx(4).dy(1);
+	}
+
 	/** The middle spot of the binders' grid. */
 	net.runelite.api.coords.WorldPoint getBinderGridCenter()
 	{
@@ -172,29 +177,25 @@ public class Necromancer extends Encounter
 	}
 
 	/**
-	 * In the enrage: her attacks (ranged, now and then magic) are every 5 ticks, all the same
-	 * animation; the projectile says which it was.
+	 * Her attacks are every 5 ticks for the whole fight. Before the enrage every 4th one is a
+	 * special: the teleport (her magic throw follows a tick later, not a new attack) or the cough.
+	 * In the enrage they're all the same animation (ranged, now and then magic); the projectile
+	 * says which it was.
 	 */
 	private static final int ATTACK_ANIM = 14785;
 	private static final int ATTACK_TICKS = 5;
 	private int attackTick = -1;
-	private boolean attackMagic;
 
-	/** In the enrage: ticks until her next attack (5 down to 1), or 0. */
+	/** Ticks until her next attack (5 down to 1), or 0. */
 	int getAttackTicks()
 	{
-		if (!enraged || attackTick < 0)
+		if (attackTick < 0)
 		{
 			return 0;
 		}
-		int ticks = ATTACK_TICKS - (client.getTickCount() - attackTick);
+		// +1: her attack shows up at the very end of its tick, so the first number shown is 5
+		int ticks = ATTACK_TICKS + 1 - (client.getTickCount() - attackTick);
 		return Math.max(0, ticks);
-	}
-
-	/** Whether her last attack was the magic one (else ranged). */
-	boolean isLastAttackMagic()
-	{
-		return attackMagic;
 	}
 
 	/** Ticks until her enrage charge finishes (0 = not charging). */
@@ -205,6 +206,32 @@ public class Necromancer extends Encounter
 			return 0;
 		}
 		return Math.max(0, chargeLength - (client.getTickCount() - chargeStartTick));
+	}
+
+	/**
+	 * Undead binders hit in melee every 5 ticks while they're after you (the hit lands on the
+	 * tick of the animation), 2 ticks after Moia's attack.
+	 */
+	private static final int BINDER_ATTACK_ANIM = 14791;
+	private static final int BINDER_ATTACK_TICKS = 5;
+	/** Each binder's last attack on you (the tick). */
+	private final java.util.Map<net.runelite.api.NPC, Integer> binderAttacks = new java.util.WeakHashMap<>();
+
+	/** Each binder attacking you, with the ticks until its next hit (5 down to 1). */
+	java.util.Map<net.runelite.api.NPC, Integer> getBinderAttackTicks()
+	{
+		int tick = client.getTickCount();
+		java.util.Map<net.runelite.api.NPC, Integer> ticks = new java.util.HashMap<>();
+		for (java.util.Map.Entry<net.runelite.api.NPC, Integer> e : binderAttacks.entrySet())
+		{
+			// +1: the attack shows up at the very end of its tick, so the first number shown is 5
+			int left = BINDER_ATTACK_TICKS + 1 - (tick - e.getValue());
+			if (left > 0 && !e.getKey().isDead())
+			{
+				ticks.put(e.getKey(), left);
+			}
+		}
+		return ticks;
 	}
 
 	/** The undead binders still standing. */
@@ -249,6 +276,7 @@ public class Necromancer extends Encounter
 		fightPresent = false;
 		lastCough.clear();
 		coughEnded.clear();
+		binderAttacks.clear();
 		coughCount.clear();
 		chargeStartTick = -1;
 		charges = 0;
@@ -271,6 +299,7 @@ public class Necromancer extends Encounter
 		if (!fightPresent)
 		{
 			// Out of the room: start the next fight fresh
+			binderAttacks.clear();
 			moiaStart = null;
 			enraged = false;
 			attackTick = -1;
@@ -297,13 +326,27 @@ public class Necromancer extends Encounter
 	public void onAnimationChanged(AnimationChanged event)
 	{
 		if (event.getActor() instanceof net.runelite.api.NPC
+			&& ((net.runelite.api.NPC) event.getActor()).getId() == NpcID.TFA_MOIA_MINION
+			&& event.getActor().getAnimation() == BINDER_ATTACK_ANIM
+			&& event.getActor().getInteracting() == client.getLocalPlayer())
+		{
+			// A binder hitting you: its next hit is 5 ticks away
+			binderAttacks.put((net.runelite.api.NPC) event.getActor(), client.getTickCount());
+		}
+		if (event.getActor() instanceof net.runelite.api.NPC
 			&& ((net.runelite.api.NPC) event.getActor()).getId() == NpcID.TFA_MOIA)
 		{
 			int anim = event.getActor().getAnimation();
-			if (anim == ATTACK_ANIM && enraged)
+			int tick = client.getTickCount();
+			if (anim == MAGIC_SPECIAL_ANIM || anim == COUGH_SPECIAL_ANIM)
 			{
-				attackTick = client.getTickCount();
-				attackMagic = false;
+				// A special takes an attack's place
+				attackTick = tick;
+			}
+			else if (anim == ATTACK_ANIM && (enraged || attackTick < 0 || tick - attackTick > 2))
+			{
+				// (not the magic throw right after her teleport: that's part of the special)
+				attackTick = tick;
 			}
 			if (anim == MAGIC_SPECIAL_ANIM || anim == COUGH_SPECIAL_ANIM)
 			{
@@ -330,11 +373,6 @@ public class Necromancer extends Encounter
 			if (p.getId() == MAGIC_PROJECTILE)
 			{
 				magicProjectiles.add(p);
-				if (enraged && attackTick >= 0 && client.getTickCount() - attackTick <= 1)
-				{
-					// This attack was her magic one
-					attackMagic = true;
-				}
 			}
 			else if (p.getId() == COUGH_PROJECTILE && p.getTargetActor() != null)
 			{

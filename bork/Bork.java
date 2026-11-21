@@ -294,12 +294,6 @@ public class Bork extends Encounter
 	/** Normal shots each Smork has fired since its last bomb. */
 	private final Map<NPC, Integer> smorkShots = new HashMap<>();
 
-	/**
-	 * The player each Smork has picked for its next fire bomb. Kept until that Smork fires the
-	 * bomb, even if it stops attacking them in between.
-	 */
-	private final Map<NPC, Player> smorkTargets = new HashMap<>();
-
 	@Inject
 	private BorkOverlay overlay;
 
@@ -329,7 +323,6 @@ public class Bork extends Encounter
 		smorkStyles.clear();
 		fireBombs.clear();
 		smorkProjectiles.clear();
-		smorkTargets.clear();
 		fires.clear();
 		clearStun();
 		calledTarget = null;
@@ -386,13 +379,6 @@ public class Bork extends Encounter
 		super.onNpcDespawned(event);
 		smorkShots.remove(event.getNpc());
 		smorkStyles.remove(event.getNpc());
-		smorkTargets.remove(event.getNpc());
-	}
-
-	/** Each Smork's picked target, until its fire bomb comes out. */
-	public Map<NPC, Player> getSmorkTargets()
-	{
-		return Collections.unmodifiableMap(smorkTargets);
 	}
 
 	@Override
@@ -528,12 +514,7 @@ public class Bork extends Encounter
 
 		if (id == SMORK_FIRE_BOMB)
 		{
-			// The bomb is out: that Smork's pick is done. Only on the bomb's first move, so the
-			// Smork's next pick isn't cleared while this bomb is still in the air.
-			if (fireBombs.add(projectile) && projectile.getSourceActor() instanceof NPC)
-			{
-				smorkTargets.remove((NPC) projectile.getSourceActor());
-			}
+			fireBombs.add(projectile);
 		}
 		else if (id == SMORK_CANNONBALL && projectile.getSourceActor() instanceof NPC
 			&& ((NPC) projectile.getSourceActor()).getId() == NpcID.TFA_SMORK)
@@ -576,20 +557,6 @@ public class Bork extends Encounter
 		smorkProjectiles.removeIf(p -> p.getRemainingCycles() <= 0);
 		fires.removeIf(GraphicsObject::finished);
 
-		// A Smork that's attacking someone picks them, if it hasn't picked anyone yet
-		WorldView wv = client.getTopLevelWorldView();
-		if (wv != null)
-		{
-			for (NPC npc : wv.npcs())
-			{
-				if (npc.getId() == NpcID.TFA_SMORK && !npc.isDead() && npc.getInteracting() instanceof Player)
-				{
-					smorkTargets.putIfAbsent(npc, (Player) npc.getInteracting());
-				}
-			}
-		}
-		smorkTargets.keySet().removeIf(NPC::isDead);
-
 		if (stompStartTick >= 0 && client.getTickCount() - stompStartTick >= STOMP_GAP * (STOMP_COUNT + 1))
 		{
 			// All four have landed
@@ -628,8 +595,6 @@ public class Bork extends Encounter
 		return best;
 	}
 
-	/** The stomp's hit-tile graphic. */
-	private static final int STOMP_GRAPHIC = 4395;
 
 	private static String tile(Actor actor)
 	{
