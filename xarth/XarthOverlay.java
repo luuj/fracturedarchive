@@ -59,8 +59,12 @@ public class XarthOverlay extends EncounterOverlay
 					continue;
 				}
 				renderPoly(graphics, Perspective.getCanvasTilePoly(client, lp), Color.CYAN, null, (float) config.borderWidth());
-				String text = Integer.toString(left);
-				renderText(graphics, Perspective.getCanvasTextLocation(client, graphics, lp, text, 0), text, Color.CYAN);
+				if (left > 0)
+				{
+					// Same as over the corpse, but gone at 0 (the corpse is on it by then)
+					String text = Integer.toString(left);
+					renderText(graphics, Perspective.getCanvasTextLocation(client, graphics, lp, text, 0), text, Color.CYAN);
+				}
 			}
 		}
 

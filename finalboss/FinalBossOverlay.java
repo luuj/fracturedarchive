@@ -232,6 +232,18 @@ public class FinalBossOverlay extends EncounterOverlay
 			renderStackedText(graphics, ocellus, Integer.toString(deflect), encounter.getDeflectColor(), 20f);
 		}
 
+		int portalFire = encounter.getPortalFireTicks();
+		boolean portalFireStacked = false;
+		if (config.ocellusPortalCounter() && ocellus != null && portalFire > 0)
+		{
+			// Phase 2 portals: ticks until their next volley. Under his attack counter when that's up
+			if (config.ocellusAttackCounter() && encounter.getAttackTicks() > 0)
+			{
+				renderStackedText(graphics, ocellus, Integer.toString(portalFire), FinalBoss.PORTAL_CROSSING_COLOR, 20f);
+				portalFireStacked = true;
+			}
+		}
+
 		int obliteration = encounter.getObliterationTicks();
 		int unleash = encounter.getUnleashTicks();
 		if (config.ocellusObliterationCounter() && ocellus != null && obliteration > 0)
@@ -250,10 +262,21 @@ public class FinalBossOverlay extends EncounterOverlay
 			String text = Integer.toString(encounter.getCenterTeleportTicks());
 			renderText(graphics, ocellus.getCanvasTextLocation(graphics, text, config.textZ()), text, FinalBoss.OBLITERATION_COLOR);
 		}
+		else if (config.ocellusPortalCounter() && ocellus != null && portalFire > 0 && !portalFireStacked)
+		{
+			String text = Integer.toString(portalFire);
+			renderText(graphics, ocellus.getCanvasTextLocation(graphics, text, config.textZ()), text, FinalBoss.PORTAL_CROSSING_COLOR);
+		}
 		else if (config.ocellusAttackCounter() && ocellus != null && encounter.getAttackTicks() > 0)
 		{
 			String text = Integer.toString(encounter.getAttackTicks());
 			renderText(graphics, ocellus.getCanvasTextLocation(graphics, text, config.textZ()), text, encounter.getAttackColor());
+		}
+		else if (config.ocellusAttackCounter() && ocellus != null && encounter.getPostPrayerTicks() > 0)
+		{
+			// After the prayer special: ticks until his next attack
+			String text = Integer.toString(encounter.getPostPrayerTicks());
+			renderText(graphics, ocellus.getCanvasTextLocation(graphics, text, config.textZ()), text, java.awt.Color.RED);
 		}
 	}
 
@@ -405,6 +428,17 @@ public class FinalBossOverlay extends EncounterOverlay
 				net.runelite.api.NPCComposition comp = npc.getTransformedComposition();
 				int size = comp != null ? Math.max(1, comp.getSize()) : 1;
 				renderPoly(graphics, Perspective.getCanvasTileAreaPoly(client, npc.getLocalLocation(), size), c, alpha(c, 50), (float) config.borderWidth());
+			}
+
+			if (config.ocellusSiphonCounter() && npc.getId() == net.runelite.api.gameval.NpcID.TFA_OCELLUS_P3_BOMBPORTAL_HEAL)
+			{
+				// Ticks until its next shot
+				int ticks = encounter.getSiphonTicks(npc);
+				if (ticks > 0)
+				{
+					String text = Integer.toString(ticks);
+					renderText(graphics, npc.getCanvasTextLocation(graphics, text, config.textZ()), text, FinalBoss.SIPHON_COLOR);
+				}
 			}
 		}
 	}

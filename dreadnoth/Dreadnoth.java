@@ -83,6 +83,12 @@ public class Dreadnoth extends Encounter
 	private boolean enraged;
 
 	/** Ticks until his next step (0 = not shown). */
+	/** Whether he's below 25% hp (enraged). */
+	boolean isEnraged()
+	{
+		return enraged;
+	}
+
 	int getMoveTicks()
 	{
 		if (enraged || jumpTicks > 0 || lastStepTick < 0)
@@ -118,10 +124,29 @@ public class Dreadnoth extends Encounter
 		return overlay;
 	}
 
+	/**
+	 * His melee: every 4 ticks while you stand next to him (13 in a row in the logs). Flinching
+	 * him stretches it, which the counter doesn't try to follow: it just runs out.
+	 */
+	private static final int MELEE_SPEED = 4;
+	private int meleeTick = -1;
+	/** Ticks until his next melee if he keeps meleeing (0 = none showing). */
+	int getMeleeTicks()
+	{
+		if (meleeTick < 0)
+		{
+			return 0;
+		}
+		// +1, like his other counters: the animation shows at the very end of its tick
+		int left = MELEE_SPEED + 1 - (client.getTickCount() - meleeTick);
+		return Math.max(0, Math.min(MELEE_SPEED, left));
+	}
+
 	@Override
 	protected void reset()
 	{
 		super.reset();
+		meleeTick = -1;
 		splatter.clear();
 		incoming.clear();
 		rangedShots.clear();
@@ -142,6 +167,12 @@ public class Dreadnoth extends Encounter
 			return;
 		}
 		NPC npc = (NPC) event.getActor();
+		if (bossIds().contains(npc.getId()) && npc.getAnimation() == AnimationID.DREADNOTH_MELEE01
+			&& (lastTile == null || npc.getWorldLocation().equals(lastTile)))
+		{
+			// His melee (the same animation as his step, but he stands still for it)
+			meleeTick = client.getTickCount();
+		}
 		// The start of a jump. Mid-air, the second jump animation doesn't restart it; but back to
 		// back jumps start on the tick the last one lands (when 1 is still showing), so those do.
 		if (bossIds().contains(npc.getId()) && JUMP_ANIMATIONS.contains(npc.getAnimation()) && jumpTicks <= 1)

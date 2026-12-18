@@ -403,6 +403,42 @@ public interface FracturedArchiveConfig extends Config
 	// Dreadnoth
 
 	@ConfigItem(
+		keyName = "dreadnothTangentLine",
+		name = "Highlight diagonal line",
+		description = "The diagonal line of tiles (north-west to south-east) through the tiles just west and just south of his south-west tile, until he enrages (pink)",
+		position = 6,
+		section = dreadnothSection
+	)
+	default boolean dreadnothTangentLine()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "dreadnothEnrageRing",
+		name = "Highlight enrage tiles",
+		description = "Once he's enraged (below 25%), the tiles 6 away from him that are in the arena and free of blood (green)",
+		position = 7,
+		section = dreadnothSection
+	)
+	default boolean dreadnothEnrageRing()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "dreadnothMeleeCounter",
+		name = "Melee counter",
+		description = "After he melees, ticks until his next one if you stay next to him (every 4 ticks; red). After you flinch him, ticks until he hits back (5; orange). Not while the jump counter's showing",
+		position = 8,
+		section = dreadnothSection
+	)
+	default boolean dreadnothMeleeCounter()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "dreadnothSplatter",
 		name = "Highlight blood splatter",
 		description = "Mark the blood splatter tiles Dreadnoth leaves on the ground",
@@ -940,6 +976,18 @@ public interface FracturedArchiveConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "ocellusPortalCounter",
+		name = "Portal volley counter",
+		description = "Phase 2: count down on Ocellus to the portals' next volley (every 5 ticks)",
+		position = 10,
+		section = finalbossSection
+	)
+	default boolean ocellusPortalCounter()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "ocellusSoulFragments",
 		name = "Highlight soul fragments",
 		description = "Highlight the tile of each soul fragment (orb) while it's spawning or on the floor, with a countdown while it spawns (6 or 12 ticks)",
@@ -959,6 +1007,18 @@ public interface FracturedArchiveConfig extends Config
 		section = finalbossSection
 	)
 	default boolean ocellusVoidPortals()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "ocellusSiphonCounter",
+		name = "Void Siphon counter",
+		description = "Phase 3: count down to each Void Siphon's next shot (every 4 ticks)",
+		position = 15,
+		section = finalbossSection
+	)
+	default boolean ocellusSiphonCounter()
 	{
 		return true;
 	}

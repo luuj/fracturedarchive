@@ -141,6 +141,40 @@ public class FinalBoss extends Encounter
 	private final Set<NPC> portals = new java.util.HashSet<>();
 
 	/**
+	 * Void Siphon: fires (projectile 4303, at you or Ocellus) every 4 ticks, the first 4 ticks
+	 * after it appears (4 of 4 siphons, 22 of 22 shots in the logs). Each siphon's last shot (or
+	 * its spawn), re-synced on every shot seen.
+	 */
+	private static final int SIPHON_SHOT_TICKS = 4;
+	private static final int SIPHON_PROJECTILE = 4303;
+	private final Map<NPC, Integer> siphonShots = new java.util.WeakHashMap<>();
+
+	/** Ticks until this siphon's next shot (4..1), or 0 if it isn't a known siphon. */
+	int getSiphonTicks(NPC siphon)
+	{
+		Integer anchor = siphonShots.get(siphon);
+		if (anchor == null)
+		{
+			return 0;
+		}
+		int elapsed = client.getTickCount() - anchor;
+		return elapsed <= 0 ? SIPHON_SHOT_TICKS : SIPHON_SHOT_TICKS - (elapsed - 1) % SIPHON_SHOT_TICKS;
+	}
+
+	private void checkSiphonShot(Projectile p)
+	{
+		if (p.getId() != SIPHON_PROJECTILE || !(p.getSourceActor() instanceof NPC))
+		{
+			return;
+		}
+		NPC siphon = (NPC) p.getSourceActor();
+		if (siphonShots.containsKey(siphon))
+		{
+			siphonShots.put(siphon, client.getTickCount());
+		}
+	}
+
+	/**
 	 * Unleash: four waves of floor AoEs 4 ticks apart, then he falls back down (the floor-wide
 	 * hit) 12 ticks after the fourth wave. The counter runs from the fourth wave to his landing.
 	 */
@@ -298,6 +332,10 @@ public class FinalBoss extends Encounter
 		{
 			if (npc.getId() == type.npcId)
 			{
+				if (type == PortalType.HEAL && !portals.contains(npc))
+				{
+					siphonShots.put(npc, client.getTickCount());
+				}
 				portals.add(npc);
 			}
 		}
@@ -801,6 +839,38 @@ public class FinalBoss extends Encounter
 	private static final int PRAYER_SECOND_TICKS = 4;
 	private static final int PRAYER_THIRD_TICKS = 3;
 	private int prayerHoldTick = -1;
+
+	/**
+	 * After the prayer special's countdown runs out, his next attack comes 3 ticks later (12 of 14
+	 * in the logs; the other 2 were his quadrant destroy, 1 tick later). Counts 4, 3, 2, 1, starting the tick the prayer countdown ends.
+	 */
+	private static final int POST_PRAYER_TICKS = 3;
+	private int postPrayerTick = -1;
+
+	/** The prayer special's countdown is ending into the long version's extra hit. */
+	private boolean prayerThirdHitDue()
+	{
+		// His "prayer out" effect comes 1 tick after the hold in the short version and 4 ticks
+		// after it in the long one (which has one more hit, 3 ticks later)
+		boolean longVersion = prayerOutTick < 0 || prayerOutTick - prayerHoldTick >= 3;
+		return prayerHolding && !prayerEnding && longVersion && attackStyle == AttackStyle.PRAYER;
+	}
+
+	int getPostPrayerTicks()
+	{
+		// The prayer countdown has hit 0 but the game tick that ends it hasn't run yet: the screen
+		// is drawn before it, so this tick would otherwise be blank. Show the 4 here
+		if (attackStyle == AttackStyle.PRAYER && getAttackTicks() <= 0 && !prayerThirdHitDue())
+		{
+			return POST_PRAYER_TICKS + 1;
+		}
+		if (postPrayerTick < 0)
+		{
+			return 0;
+		}
+		// Then 3, 2, 1 (1 on the tick his next attack starts)
+		return Math.max(0, POST_PRAYER_TICKS + 1 - (client.getTickCount() - postPrayerTick));
+	}
 	/** What he says to start it: "Obliteration" or "Run" (as a whole word, so not "rune"). */
 	private static final java.util.regex.Pattern OBLITERATION_PHRASES =
 		java.util.regex.Pattern.compile("obliteration|\\brun\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -1081,6 +1151,27 @@ public class FinalBoss extends Encounter
 	private int lastActivePortalTick = -1;
 	/** Shown from the portals lighting up until the next set lights up (or this long after). */
 	private static final int PORTAL_CYCLE = 5;
+	/** The portals fire this many ticks after they light up. */
+	private static final int PORTAL_FIRE_DELAY = 4;
+
+	/**
+	 * Ticks until the portals' next volley (6..1, counted from the last time portals lit up);
+	 * 0 once that set has fired.
+	 */
+	int getPortalFireTicks()
+	{
+		if (lastActivePortalTick < 0)
+		{
+			return 0;
+		}
+		int since = client.getTickCount() - lastActivePortalTick;
+		if (since < 0 || since > PORTAL_FIRE_DELAY + 1)
+		{
+			return 0;
+		}
+		return PORTAL_FIRE_DELAY + 2 - since;
+	}
+
 	/** Each wall has 6 portals, every 2 tiles, starting next to the corner of the inner walls. */
 	private static final int PORTALS_PER_WALL = 6;
 
@@ -1462,6 +1553,7 @@ public class FinalBoss extends Encounter
 				insolenceSlamTick = client.getTickCount();
 			}
 			prayerHolding = false;
+			postPrayerTick = -1;
 			hybridPending = animation == AnimationID.NPC_OCELLUS_PHASE3_MELEE_HYBRID;
 			// The count starts on the game tick after the animation is seen, so the first number
 			// shown is always the full length, whichever point in the tick the animation arrives. Attacks with a confirmed length use
@@ -1525,10 +1617,7 @@ public class FinalBoss extends Encounter
 		}
 		if (attackStyle != null && getAttackTicks() <= 0)
 		{
-			// His "prayer out" effect comes 1 tick after the hold in the short version and 4 ticks
-			// after it in the long one (which has one more hit, 3 ticks later)
-			boolean longVersion = prayerOutTick < 0 || prayerOutTick - prayerHoldTick >= 3;
-			if (prayerHolding && !prayerEnding && longVersion && attackStyle == AttackStyle.PRAYER)
+			if (prayerThirdHitDue())
 			{
 				// The long version: one more hit
 				prayerEnding = true;
@@ -1537,6 +1626,10 @@ public class FinalBoss extends Encounter
 			}
 			else
 			{
+				if (attackStyle == AttackStyle.PRAYER)
+				{
+					postPrayerTick = client.getTickCount();
+				}
 				attackStyle = null;
 				prayerHolding = false;
 			}
@@ -1609,6 +1702,7 @@ public class FinalBoss extends Encounter
 		Projectile p = event.getProjectile();
 		if (isActive() && loggedProjectiles.add(p))
 		{
+			checkSiphonShot(p);
 			checkPhase1Projectile(p);
 		}
 	}

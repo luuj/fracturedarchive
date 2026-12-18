@@ -26,6 +26,8 @@ public class Xarth extends Encounter
 
 	/** Ticks between Xarth's attacks. */
 	private static final int ATTACK_SPEED = 4;
+	/** After his explosion in the ranged phase: ticks until his next attack. */
+	private static final int EXPLOSION_TICKS = 10;
 
 	/** His special attacks; they share one color. */
 	private static final Set<Integer> SPECIAL_ATTACKS = Set.of(
@@ -132,8 +134,10 @@ public class Xarth extends Encounter
 				volleyEndTick = client.getTickCount() + VOLLEY_TICKS;
 				return;
 			}
-			// +1 so the first number shown is the full attack speed
-			attackTicks = ATTACK_SPEED + 1;
+			// +1 so the first number shown is the full attack speed. His explosion in the ranged
+			// phase (corpses got in) holds him for 10 ticks before his next attack (5 of 5 in the logs)
+			attackTicks = (animation == AnimationID.XARTH_ATTACK_FLAME_BLAST_01 && rangedPhase
+				? EXPLOSION_TICKS : ATTACK_SPEED) + 1;
 			volleyStartTick = -1;
 		}
 	}
